@@ -99,6 +99,55 @@ test.describe("members", () => {
             },
         ]);
     });
+
+    test("submit the federated learning run with a job name", async ({
+        page,
+    }) => {
+        await login(page);
+        const token = await accessToken(page);
+
+        await page.goto("/dashboard/workflows/create");
+        await page.getByRole("combobox").click();
+        await page.getByRole("option", { name: /Mock WES/ }).click();
+        await expect(page.getByRole("button", { name: "v1.2" })).toBeVisible();
+
+        // the workflow URL is the name of a job of the service (NVFLARE)
+        const fl = workflowExamples[2];
+        await page.getByRole("button", { name: fl.name }).click();
+        await expect(
+            page.getByRole("textbox", {
+                name: "https://example.com/workflow.cwl",
+            }),
+        ).toHaveValue("logreg-fedavg");
+        await page.getByRole("button", { name: "Submit Run" }).click();
+
+        const submissions = async () =>
+            (await wesRequests()).filter(
+                (val) => val.method === "POST" && val.path === "/runs",
+            );
+        await expect.poll(submissions).toHaveLength(1);
+        expect(await submissions()).toEqual([
+            {
+                method: "POST",
+                path: "/runs",
+                authorization: `Bearer ${token}`,
+                fields: {
+                    workflow_url: "logreg-fedavg",
+                    workflow_type: "NVFLARE",
+                    workflow_type_version: "2.9",
+                    workflow_params: JSON.stringify({
+                        sites: ["site-1", "site-2"],
+                    }),
+                },
+            },
+        ]);
+        // accepted: the form is empty again
+        await expect(
+            page.getByRole("textbox", {
+                name: "https://example.com/workflow.cwl",
+            }),
+        ).toHaveValue("");
+    });
 });
 
 test.describe("anonymous visitors", () => {

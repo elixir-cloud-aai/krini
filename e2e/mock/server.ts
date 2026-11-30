@@ -136,7 +136,11 @@ const serviceInfo = {
     type: { group: "org.ga4gh", artifact: "wes", version: "1.1.0" },
     organization: { name: "Mock organization", url: "https://example.org" },
     version: "1.0.0",
-    workflow_type_versions: { CWL: { workflow_type_version: ["v1.2"] } },
+    // CWL, and NVFLARE as the NVFlare hub's WES offers it
+    workflow_type_versions: {
+        CWL: { workflow_type_version: ["v1.2"] },
+        NVFLARE: { workflow_type_version: ["2.9"] },
+    },
     supported_wes_versions: ["1.1.0"],
     supported_filesystem_protocols: ["https"],
     workflow_engine_versions: { cwltool: "3.1" },
@@ -494,10 +498,13 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
             serviceInfo.workflow_type_versions[
                 fields.workflow_type as keyof typeof serviceInfo.workflow_type_versions
             ]?.workflow_type_version ?? [];
-        if (
-            !URL.canParse(fields.workflow_url) ||
-            !versions.includes(fields.workflow_type_version)
-        )
+        // NVFLARE takes the name of a job, as the NVFlare hub does; the
+        // other types a URL
+        const workflowUrlOk =
+            fields.workflow_type === "NVFLARE"
+                ? /^[\w.-]+$/.test(fields.workflow_url)
+                : URL.canParse(fields.workflow_url);
+        if (!workflowUrlOk || !versions.includes(fields.workflow_type_version))
             return send(
                 res,
                 400,
