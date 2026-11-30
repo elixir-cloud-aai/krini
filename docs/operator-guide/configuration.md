@@ -158,7 +158,8 @@ Members (users with compute access) can fill the task and the workflow
 form with an example in one click ("Use an example"), and submit it without
 typing anything, e.g. in demonstrations and tutorials. Without settings,
 Krini offers built-in examples that run on the services of ELIXIR On-Cloud
-(proTES with TESK behind it for tasks, Conquest for workflows); see
+(proTES with TESK behind it for tasks; Conquest and the NVFlare hub of
+nvflare-wes-testbed for workflows); see
 [Examples](../user-guide/workflow-examples.md) for what they do.
 Each deployment can replace them with its own:
 
@@ -178,7 +179,9 @@ Each deployment can replace them with its own:
   [WES run request](https://ga4gh.github.io/workflow-execution-service-schemas/docs/)
   with the fields that the workflow form has: `workflow_url`,
   `workflow_type`, `workflow_type_version`, `workflow_params`,
-  `workflow_engine_parameters` and `tags` (no attachments). The form
+  `workflow_engine_parameters` and `tags` (no attachments).
+  `workflow_url` is an absolute URL or, as WES allows, one relative to
+  the service, such as the name of a job that the service offers. The form
   offers only the examples of the workflow types and versions that the
   selected service lists in its service info (the type matched regardless
   of case, and submitted as the service spells it), or all if it lists
@@ -193,8 +196,9 @@ forms' pages, also without logging in (the buttons show only with compute
 access): put no secrets into them. Krini reads both settings at request
 time and leaves out entries that don't fit the forms (a missing or unknown
 field, a field of the wrong type, a broken rule, a line break in any field
-other than the parameters, a duplicate name, a URL that doesn't parse,
-white space that the form would trim); a value that isn't a JSON array is
+other than the parameters, a duplicate name, a task input or output URL
+that doesn't parse, a workflow URL with white space in it, white space
+that the form would trim); a value that isn't a JSON array is
 ignored in favour of the built-in examples. Both are logged as warnings when Krini starts. Make
 sure that your examples run on the services that your registry lists.
 For example, a task and a workflow on one line each:

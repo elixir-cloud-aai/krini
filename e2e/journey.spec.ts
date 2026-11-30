@@ -107,8 +107,8 @@ test.describe("members", () => {
         await page.goto("/dashboard/workflows/create");
         await page.getByRole("combobox").click();
         await page.getByRole("option", { name: /Mock WES/ }).click();
-        // the types and versions come from the service info; the only ones
-        // of the service are preselected
+        // the types and versions come from the service info; CWL, the
+        // form's default type, is preselected with its only version
         await expect(page.getByRole("button", { name: "CWL" })).toBeVisible();
         await expect(page.getByRole("button", { name: "v1.2" })).toBeVisible();
 

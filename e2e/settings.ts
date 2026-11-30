@@ -25,8 +25,10 @@ const privacy = {
 };
 
 /** Examples of the workflow form (`WORKFLOW_EXAMPLES`): one of a type of
- * the mock WES service, and one of a type that it doesn't run; the task
- * form has the built-in examples */
+ * the mock WES service, one of a type that it doesn't run, and a copy of
+ * the built-in federated learning run, whose workflow URL is the name of
+ * a job (the unit tests check the built-in one); the task form has the
+ * built-in examples */
 const workflowExamples = [
     {
         name: "CWL hello",
@@ -44,6 +46,15 @@ const workflowExamples = [
             workflow_url: "https://example.org/workflows/hello-nf",
             workflow_type: "NFL",
             workflow_type_version: "DSL2",
+        },
+    },
+    {
+        name: "Federated learning",
+        run: {
+            workflow_url: "logreg-fedavg",
+            workflow_type: "NVFLARE",
+            workflow_type_version: "2.9",
+            workflow_params: { sites: ["site-1", "site-2"] },
         },
     },
 ];
