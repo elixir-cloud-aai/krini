@@ -7,8 +7,8 @@
  * its own: `TASK_EXAMPLES` and `WORKFLOW_EXAMPLES` hold JSON arrays,
  * read on the server at request time, so one image serves every
  * deployment. Unset, Krini offers the built-in examples, which run on the
- * services of ELIXIR On-Cloud (proTES and TESK for tasks, Conquest for
- * workflows); `[]` offers none.
+ * services of ELIXIR On-Cloud (proTES and TESK for tasks, Conquest and the
+ * NVFlare hub for workflows); `[]` offers none.
  *
  * The task and the run use the field names of the TES and WES APIs. Only
  * what the forms can show and submit is accepted: the forms' own fields,
@@ -135,9 +135,12 @@ const DEFAULT_TASK_EXAMPLES: TaskExample[] = [
 ];
 
 /**
- * The built-in workflows, one per language that Conquest runs; public
+ * The built-in workflows: one per language that Conquest runs, from public
  * GitHub repositories at a full commit SHA, as Conquest requires
- * (`revision`), without inputs
+ * (`revision`), without inputs; and the demo job of the NVFlare hub of
+ * nvflare-wes-testbed, a federated learning run at two sites (the hub's
+ * WES takes the name of a job in its image as the workflow URL, and the
+ * sites in the parameters)
  */
 const DEFAULT_WORKFLOW_EXAMPLES: WorkflowExample[] = [
     {
@@ -180,6 +183,17 @@ const DEFAULT_WORKFLOW_EXAMPLES: WorkflowExample[] = [
                 main_workflow_path:
                     "1_script_examples/1_hello_worlds/4_hello_input_workflow/input-workflow.wdl",
             },
+        },
+    },
+    {
+        name: "Federated learning",
+        description:
+            "NVFlare demo job logreg-fedavg: trains a model at two sites with federated averaging",
+        run: {
+            workflow_url: "logreg-fedavg",
+            workflow_type: "NVFLARE",
+            workflow_type_version: "2.9",
+            workflow_params: { sites: ["site-1", "site-2"] },
         },
     },
 ];
@@ -239,7 +253,7 @@ const absolutePath: Check = (value, where) => {
 };
 
 /** A URL that parses, as the services expect (an example with another
- * value would fail on submission) */
+ * value would fail on submission); for TES inputs and outputs */
 const url: Check = (value, where) => {
     const problems = trimmedLine(value, where);
     if (problems.length === 0 && !URL.canParse(value as string))
@@ -404,7 +418,9 @@ const task = shape({
 
 // the fields of the workflow form; the types above must name the same
 const run = shape({
-    workflow_url: required(url),
+    // an absolute URL, or one relative to the service, which WES allows
+    // (e.g. the name of a workflow or job that the service offers)
+    workflow_url: required(trimmedLine),
     workflow_type: required(trimmedLine),
     workflow_type_version: required(trimmedLine),
     workflow_params: optional(object),

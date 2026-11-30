@@ -336,10 +336,15 @@ describe("workflowExamples", () => {
 
     it("built-in workflows are valid, pinned GitHub repositories", () => {
         // Conquest runs only public GitHub repositories at a full commit
-        expect(
-            DEFAULT_WORKFLOW_EXAMPLES.map((val) => val.run.workflow_type),
-        ).toEqual(["NFL", "SMK", "WDL"]);
-        for (const { run } of DEFAULT_WORKFLOW_EXAMPLES) {
+        const conquest = DEFAULT_WORKFLOW_EXAMPLES.filter(
+            (val) => val.run.workflow_type !== "NVFLARE",
+        );
+        expect(conquest.map((val) => val.run.workflow_type)).toEqual([
+            "NFL",
+            "SMK",
+            "WDL",
+        ]);
+        for (const { run } of conquest) {
             expect(run.workflow_url).toMatch(
                 /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/,
             );
@@ -352,6 +357,38 @@ describe("workflowExamples", () => {
                 WORKFLOW_EXAMPLES: JSON.stringify(DEFAULT_WORKFLOW_EXAMPLES),
             }),
         ).toEqual({ examples: DEFAULT_WORKFLOW_EXAMPLES, problems: [] });
+    });
+
+    it("built-in federated learning run is the hub's demo job", () => {
+        // the NVFlare hub's WES takes the name of a job in its image as the
+        // workflow URL, and the sites in the parameters
+        const runs = DEFAULT_WORKFLOW_EXAMPLES.filter(
+            (val) => val.run.workflow_type === "NVFLARE",
+        ).map((val) => val.run);
+        expect(runs).toEqual([
+            {
+                workflow_url: "logreg-fedavg",
+                workflow_type: "NVFLARE",
+                workflow_type_version: "2.9",
+                workflow_params: { sites: ["site-1", "site-2"] },
+            },
+        ]);
+    });
+
+    it("takes workflow URLs relative to the service", () => {
+        // WES allows relative workflow URLs, e.g. names of the service's
+        // own workflows
+        const named = {
+            name: "Job",
+            run: {
+                workflow_url: "logreg-fedavg",
+                workflow_type: "NVFLARE",
+                workflow_type_version: "2.9",
+            },
+        };
+        expect(
+            workflowExamples({ WORKFLOW_EXAMPLES: JSON.stringify([named]) }),
+        ).toEqual({ examples: [named], problems: [] });
     });
 
     it("reads examples of the deployment", () => {
@@ -394,7 +431,7 @@ describe("workflowExamples", () => {
                 {
                     name: "Trimmed",
                     run: {
-                        workflow_url: "example.org/hello.cwl",
+                        workflow_url: "https://example.org/hello.cwl ",
                         workflow_type: " CWL",
                         workflow_type_version: "v1.2 ",
                         tags: { project: "" },
@@ -403,7 +440,7 @@ describe("workflowExamples", () => {
             ]),
         });
         expect(problemsOf(problems)).toEqual([
-            "entry 1.run.workflow_url is not a URL",
+            "entry 1.run.workflow_url has white space around it",
             "entry 1.run.workflow_type has white space around it",
             "entry 1.run.workflow_type_version has white space around it",
             "entry 1.run.tags.project is empty",
