@@ -39,8 +39,9 @@ Your name in the sidebar opens a menu with your e-mail address and
   WES service that runs federated learning jobs, such as the NVFlare hub
   of [nvflare-wes-testbed](https://github.com/elixir-cloud-aai/nvflare-wes-testbed)
   (workflow type `NVFLARE`, version `2.9`). Choose that service under
-  **Workflows**, enter the name of one of its jobs as the workflow URL
-  (e.g. `logreg-fedavg`) and the sites as parameters, e.g.
+  **Workflows**, choose the workflow type `NVFLARE` and version `2.9`,
+  enter the name of one of its jobs as the workflow URL (e.g.
+  `logreg-fedavg`) and the sites as parameters, e.g.
   `{"sites": ["site-1", "site-2"]}`; or use the **Federated learning**
   example. Follow the run to `COMPLETE`; its details list the outputs,
   such as the path of the trained global model, which Krini can't
