@@ -43,9 +43,9 @@ Your name in the sidebar opens a menu with your e-mail address and
   (e.g. `logreg-fedavg`) and the sites as parameters, e.g.
   `{"sites": ["site-1", "site-2"]}`; or use the **Federated learning**
   example. Follow the run to `COMPLETE`; its details list the outputs,
-  such as the path of the trained global model. Downloading the model
-  from Krini isn't possible yet: the service gives it only to the run's
-  owner, with a token, and not yet to pages of other origins.
+  such as the path of the trained global model, which Krini can't
+  download yet (see
+  [Federated learning](workflow-examples.md#federated-learning)).
 
 To try Krini, use the buttons next to **Use an example:** above the task
 or workflow form: one click fills the form with a small example that needs

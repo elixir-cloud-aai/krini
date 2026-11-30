@@ -4,7 +4,8 @@ Krini's built-in examples, which **Use an example** puts into the task and
 workflow forms: small, public and without inputs, so that they run without
 any data of yours. They are the examples of the end-to-end tests of ELIXIR
 On-Cloud: the task through the proTES gateway to TESK, the workflows on
-Conquest, and the federated learning run on the NVFlare hub. A deployment can replace them with its own (see
+Conquest, and the federated learning run on the NVFlare hub. A deployment
+can replace them with its own (see
 [Examples](../operator-guide/configuration.md#examples)); this page then
 doesn't describe what its forms offer.
 

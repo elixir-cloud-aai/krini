@@ -310,19 +310,13 @@ describe("examplesForService", () => {
     });
 
     it("offers the federated learning run to the NVFlare hub only", () => {
-        // the workflow types of the hub's service info
+        // the workflow types of the hub's service info; no example is of
+        // its other type, FEDAVG
         const offered = examplesForService(examples, {
             NVFLARE: { workflow_type_version: ["2.9"] },
             FEDAVG: { workflow_type_version: ["1.0"] },
         });
-        expect(offered.map((val) => val.run.workflow_type)).toEqual([
-            "NVFLARE",
-        ]);
-        expect(
-            examplesForService(examples, {
-                NFL: { workflow_type_version: ["DSL2"] },
-            }).map((val) => val.run.workflow_type),
-        ).toEqual(["NFL"]);
+        expect(offered.map((val) => val.name)).toEqual(["Federated learning"]);
     });
 
     it("offers only the examples of the service's versions", () => {

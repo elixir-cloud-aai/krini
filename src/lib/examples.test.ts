@@ -389,6 +389,21 @@ describe("workflowExamples", () => {
         expect(
             workflowExamples({ WORKFLOW_EXAMPLES: JSON.stringify([named]) }),
         ).toEqual({ examples: [named], problems: [] });
+        expect(
+            problemsOf(
+                workflowExamples({
+                    WORKFLOW_EXAMPLES: JSON.stringify([
+                        {
+                            ...named,
+                            run: {
+                                ...named.run,
+                                workflow_url: "logreg fedavg",
+                            },
+                        },
+                    ]),
+                }).problems,
+            ),
+        ).toEqual(["entry 1.run.workflow_url has white space in it"]);
     });
 
     it("reads examples of the deployment", () => {

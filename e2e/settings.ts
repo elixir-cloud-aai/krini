@@ -25,9 +25,10 @@ const privacy = {
 };
 
 /** Examples of the workflow form (`WORKFLOW_EXAMPLES`): one of a type of
- * the mock WES service, one of a type that it doesn't run, and the
- * built-in federated learning run, whose workflow URL is the name of a
- * job; the task form has the built-in examples */
+ * the mock WES service, one of a type that it doesn't run, and a copy of
+ * the built-in federated learning run, whose workflow URL is the name of
+ * a job (the unit tests check the built-in one); the task form has the
+ * built-in examples */
 const workflowExamples = [
     {
         name: "CWL hello",

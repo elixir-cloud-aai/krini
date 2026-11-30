@@ -261,6 +261,16 @@ const url: Check = (value, where) => {
     return problems;
 };
 
+/** A workflow URL: an absolute URL, or one relative to the service, which
+ * WES allows (e.g. the name of a workflow or job that the service
+ * offers); either way without white space */
+const workflowUrl: Check = (value, where) => {
+    const problems = trimmedLine(value, where);
+    if (problems.length === 0 && /\s/.test(value as string))
+        problems.push(`${where} has white space in it`);
+    return problems;
+};
+
 const flag: Check = (value, where) =>
     typeof value === "boolean" ? [] : [`${where} is not true or false`];
 
@@ -418,9 +428,7 @@ const task = shape({
 
 // the fields of the workflow form; the types above must name the same
 const run = shape({
-    // an absolute URL, or one relative to the service, which WES allows
-    // (e.g. the name of a workflow or job that the service offers)
-    workflow_url: required(trimmedLine),
+    workflow_url: required(workflowUrl),
     workflow_type: required(trimmedLine),
     workflow_type_version: required(trimmedLine),
     workflow_params: optional(object),
