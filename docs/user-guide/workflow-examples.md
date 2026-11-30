@@ -4,7 +4,7 @@ Krini's built-in examples, which **Use an example** puts into the task and
 workflow forms: small, public and without inputs, so that they run without
 any data of yours. They are the examples of the end-to-end tests of ELIXIR
 On-Cloud: the task through the proTES gateway to TESK, the workflows on
-Conquest. A deployment can replace them with its own (see
+Conquest, and the federated learning run on the NVFlare hub. A deployment can replace them with its own (see
 [Examples](../operator-guide/configuration.md#examples)); this page then
 doesn't describe what its forms offer.
 
@@ -97,6 +97,32 @@ a workflow with one task, which greets the name it gets as its only input
 }
 ```
 
+## Federated learning
+
+**Federated learning**: the demo job `logreg-fedavg` of the NVFlare hub of
+[nvflare-wes-testbed](https://github.com/elixir-cloud-aai/nvflare-wes-testbed),
+which trains a logistic regression model at two sites and averages it
+(federated averaging). A federated learning run is a WES run like any
+other: the workflow type is `NVFLARE`, version `2.9`, the workflow URL is
+the name of a job that the hub offers, and the parameters name the sites
+(as many as the job takes; the hub's service info lists its sites under
+`tags`). The form offers this example only for services that run
+`NVFLARE` 2.9.
+
+```json
+{
+  "workflow_url": "logreg-fedavg",
+  "workflow_type": "NVFLARE",
+  "workflow_type_version": "2.9",
+  "workflow_params": { "sites": ["site-1", "site-2"] }
+}
+```
+
+The hub runs one run at a time and only for users with compute access. The
+run's details list its outputs (**Outputs**): the job's final status
+and the path of the global model. The hub serves the model only to
+the run's owner, with a token; Krini can't download it yet.
+
 ## More
 
 - [GA4GH Task Execution Service API](https://ga4gh.github.io/task-execution-schemas/docs/)
@@ -104,4 +130,5 @@ a workflow with one task, which greets the name it gets as its only input
 - [Nextflow](https://www.nextflow.io/docs/latest/),
   [Snakemake](https://snakemake.readthedocs.io/),
   [WDL](https://github.com/openwdl/wdl),
-  [CWL](https://www.commonwl.org/)
+  [CWL](https://www.commonwl.org/),
+  [NVIDIA FLARE](https://nvflare.readthedocs.io/)

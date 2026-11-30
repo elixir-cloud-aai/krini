@@ -35,6 +35,17 @@ Your name in the sidebar opens a menu with your e-mail address and
   shows only your own tasks.
 - **Workflows**: choose a WES service, then submit a workflow run (workflow
   URL, type and version, parameters) and follow your runs.
+- **Federated learning**: a federated learning run is a workflow run on a
+  WES service that runs federated learning jobs, such as the NVFlare hub
+  of [nvflare-wes-testbed](https://github.com/elixir-cloud-aai/nvflare-wes-testbed)
+  (workflow type `NVFLARE`, version `2.9`). Choose that service under
+  **Workflows**, enter the name of one of its jobs as the workflow URL
+  (e.g. `logreg-fedavg`) and the sites as parameters, e.g.
+  `{"sites": ["site-1", "site-2"]}`; or use the **Federated learning**
+  example. Follow the run to `COMPLETE`; its details list the outputs,
+  such as the path of the trained global model. Downloading the model
+  from Krini isn't possible yet: the service gives it only to the run's
+  owner, with a token, and not yet to pages of other origins.
 
 To try Krini, use the buttons next to **Use an example:** above the task
 or workflow form: one click fills the form with a small example that needs
