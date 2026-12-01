@@ -17,11 +17,11 @@
 # with the curated notes followed by GitHub's generated notes, with the
 # chart and its Sigstore bundle attached (`publish`, shared action
 # `elixir-cloud-aai/.github/actions/publish-release`), and, independently
-# of it, tell Pubgrade about the tagged image (`notify`), if it is
-# configured. `push` and `release-image` each need approval in the
-# `release` environment (required reviewer, Docker Hub secrets
-# `DOCKERHUB_LOGIN` and `DOCKERHUB_TOKEN`), and so does `notify` if
-# Pubgrade is configured (secret `PUBGRADE_TOKEN`; `publish` doesn't wait
+# of it, tell Pubgrade about the tagged image (`notify`), once the
+# repository is registered there. `push` and `release-image` each need
+# approval in the `release` environment (required reviewer, Docker Hub
+# secrets `DOCKERHUB_LOGIN` and `DOCKERHUB_TOKEN`), and so does `notify`
+# once registered (secret `PUBGRADE_TOKEN`; `publish` doesn't wait
 # for it, and re-running a failed `notify` notifies the deployments
 # again, without a new release). Re-running all jobs
 # builds, scans, signs and tags a new digest (and packages the chart
@@ -628,18 +628,21 @@ jobs:
   # that one run registers the build at most once; a failed run says so, and
   # re-running this job sends it again. The token is a secret of the
   # `release` environment, like the other release credentials, so this job
-  # needs an approval there, too. The job only runs if the variable
-  # `PUBGRADE_URL` is set for the repository: variables of an environment
-  # aren't visible to a job's `if:` (it is evaluated before the job enters
-  # the environment), and a check in a step would leave every release
-  # without Pubgrade waiting for an approval that serves nothing. The step
-  # fails if `PUBGRADE_REPOSITORY_ID` or `PUBGRADE_TOKEN` is missing or
-  # invalid. See "Pubgrade" in `docs/development/releasing.md` for where to
-  # set them
+  # needs an approval there, too. The job only runs once the repository is
+  # registered at Pubgrade: `PUBGRADE_URL` is an organization variable,
+  # visible to every repository, so the job also needs the repository
+  # variable `PUBGRADE_REPOSITORY_ID`. Both have to be visible to the job's
+  # `if:`, which is evaluated before the job enters its environment
+  # (variables of the environment don't count), and a check in a step would
+  # leave every release of an unregistered repository waiting for an
+  # approval that serves nothing. With the identifier set, the step fails
+  # loudly if `PUBGRADE_TOKEN` is missing or invalid (or the identifier is
+  # invalid). See "Pubgrade" in `docs/development/releasing.md` for the
+  # settings
   notify:
     name: Notify Pubgrade
     needs: [prepare, release-image]
-    if: vars.PUBGRADE_URL != ''
+    if: vars.PUBGRADE_URL != '' && vars.PUBGRADE_REPOSITORY_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
