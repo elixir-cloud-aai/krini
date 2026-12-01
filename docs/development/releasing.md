@@ -159,8 +159,8 @@ deploys the release's image by default (`appVersion` is its tag).
     attached (it creates a draft, uploads them, and publishes it only then,
     as assets of immutable releases can't be added later; if that fails,
     the draft is deleted); versions below 1.0.0 and `-alpha`,
-    `-beta` and `-rc` versions are pre-releases. Only if the repository
-    variable `PUBGRADE_URL` is set (see [Pubgrade](#pubgrade)),
+    `-beta` and `-rc` versions are pre-releases. Only once the repository
+    is registered at Pubgrade (see [Pubgrade](#pubgrade)),
     `Notify Pubgrade` registers the tagged image there once `Release image`
     has passed (needs approval), without waiting for `Publish release`;
     the run only completes, and "Re-run failed jobs" is only offered, once
@@ -200,7 +200,9 @@ The repository needs, once:
   protects it against non-fast-forward pushes; a ruleset that lets only
   maintainers create `v*` tags and keeps them from being moved or deleted;
   and immutable releases;
-- optionally the Pubgrade settings (see [Pubgrade](#pubgrade)).
+- once the repository is registered at Pubgrade, the repository variable
+  `PUBGRADE_REPOSITORY_ID` and the secret `PUBGRADE_TOKEN` (see
+  [Pubgrade](#pubgrade)).
 
 Tags and published releases and images can't be changed: if a release
 fails after its tag was pushed and re-running its failed jobs doesn't help,
@@ -224,21 +226,22 @@ settings:
 
 | Setting | Kind | Where | Meaning |
 | --- | --- | --- | --- |
-| `PUBGRADE_URL` | Variable | Repository | Base URL of the Pubgrade API, with `https://`. Switches the notification on. |
-| `PUBGRADE_REPOSITORY_ID` | Variable | Repository, or the `release` environment | The identifier from registering the repository in Pubgrade |
+| `PUBGRADE_URL` | Variable | Organization | Base URL of the Pubgrade API, with `https://` |
+| `PUBGRADE_REPOSITORY_ID` | Variable | Repository | The identifier from registering the repository in Pubgrade. Switches the notification on. |
 | `PUBGRADE_TOKEN` | Secret | The `release` environment | The access token from registering the repository in Pubgrade |
 
-Without `PUBGRADE_URL`, the job `Notify Pubgrade` is skipped, so releases
-don't wait for its approval. Set `PUBGRADE_URL` for the repository, not in
-the `release` environment: a job's condition is evaluated before the job
-enters its environment, so a variable there doesn't switch the job on (and
-would override the repository's URL within the job). An organization
-variable would switch it on for every repository it is shared with, also
-those without a Pubgrade token. With `PUBGRADE_URL`, the job waits for an
-approval in the `release` environment, like `Push release image` and
-`Release image`, and fails if one of the other settings is missing or
-invalid: the identifier and the token may only hold letters, digits, `.`,
-`~` and `-` (as Pubgrade issues them). If only this job fails or is
+`PUBGRADE_URL` is an organization variable, so every repository of the
+organization sees it. The job `Notify Pubgrade` is skipped until the
+repository variable `PUBGRADE_REPOSITORY_ID` is set too, i.e. until the
+repository is registered at Pubgrade (and in forks, which have neither),
+so releases don't wait for its approval. Set `PUBGRADE_REPOSITORY_ID` for
+the repository, not in the `release` environment: a job's condition is
+evaluated before the job enters its environment, so a variable there
+doesn't switch the job on. Once it is set, the secret `PUBGRADE_TOKEN` is
+required: the job waits for an approval in the `release` environment, like
+`Push release image` and `Release image`, and fails if the token is
+missing or if the identifier or the token is invalid: both may only hold
+letters, digits, `.`, `~` and `-` (as Pubgrade issues them). If only this job fails or is
 rejected, the image and the GitHub release are published all the same:
 fix the settings and re-run the failed job (this notifies the deployments
 again, without a new release), or leave it; don't release a new version
