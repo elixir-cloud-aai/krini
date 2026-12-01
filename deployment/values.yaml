@@ -51,6 +51,14 @@ config:
     # `https` URL of the login provider's privacy notice
     # (`PRIVACY_LOGIN_NOTICE_URL`)
     loginNoticeUrl: ""
+  # Examples that fill the task form (`TASK_EXAMPLES`), as a list of
+  # objects with `name`, `description` and `task` (see
+  # docs/operator-guide/configuration.md, Examples); passed as JSON. Not
+  # set: Krini's built-in examples; `[]`: none
+  taskExamples: null
+  # Examples that fill the workflow form (`WORKFLOW_EXAMPLES`), as a list
+  # of objects with `name`, `description` and `run`; as `taskExamples`
+  workflowExamples: null
 
 # The login providers (`LOGIN_PROVIDERS`, a JSON array with each provider's
 # `clientSecret`), from a key of an existing Secret: the chart never holds
@@ -89,12 +97,9 @@ krini:
   startupProbe: {}
   readinessProbe: {}
   livenessProbe: {}
-  # Number of pods. Sessions are in cookies, and the tabs of a browser
-  # refresh a session one at a time, so any pod can serve any request;
-  # only in browsers without Web Locks can concurrent refreshes that reach
-  # different pods end the session, unless the ingress keeps each browser
-  # on one pod (sticky sessions; see docs/operator-guide/helm-chart.md,
-  # Pods)
+  # Number of pods. Sessions and the state of their refreshes are in
+  # cookies, so any pod can serve any request, without sticky sessions
+  # (see docs/operator-guide/helm-chart.md, Pods)
   replicas: 1
   # PodDisruptionBudget, so that voluntary disruptions (e.g., node drains)
   # evict at most `maxUnavailable` pods at once (1 if neither it nor
@@ -119,10 +124,22 @@ krini:
     # removes one of these
     annotations: {}
     https:
-      # Request a certificate from cert-manager (via `issuer`, the name of
-      # a ClusterIssuer of the cluster; required if enabled) and serve HTTPS
+      # Serve HTTPS, with a certificate requested from cert-manager (via
+      # `issuer`, of the kind `issuerKind`) or from `existingSecret`
       enabled: false
+      # Name of the cert-manager issuer; required if enabled, unless
+      # `existingSecret` is set
       issuer: ""
+      # Kind of `issuer`: `ClusterIssuer` (annotation
+      # `cert-manager.io/cluster-issuer`) or `Issuer`, a namespaced issuer in
+      # the release's namespace (`cert-manager.io/issuer`), e.g., on clusters
+      # where projects can't create cluster-scoped resources (see
+      # docs/operator-guide/helm-chart.md for OpenShift)
+      issuerKind: ClusterIssuer
+      # Name of an existing TLS Secret (`kubernetes.io/tls`) in the release's
+      # namespace with the certificate of `hostName`, instead of cert-manager:
+      # the chart then requests no certificate (set either `issuer` or this)
+      existingSecret: ""
   # Gateway API HTTPRoute (`gateway.networking.k8s.io/v1`) for `hostName`,
   # attached to an existing Gateway, whose listener terminates TLS;
   # requires `ingress.enabled: false`
@@ -158,7 +175,7 @@ krini:
   # `runAsNonRoot`, with a read-only root file system; temporary files go to
   # an `emptyDir` at `/tmp`. On OpenShift, `runAsUser`, `runAsGroup`,
   # `fsGroup` and `seccompProfile` are omitted, as OpenShift assigns them
-  # (and some clusters, such as CSC Rahti, reject `RuntimeDefault`)
+  # (and some OpenShift clusters reject `RuntimeDefault`)
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 1000

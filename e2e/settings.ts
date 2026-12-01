@@ -24,6 +24,41 @@ const privacy = {
     loginNoticeUrl: "https://login.example.org/privacy",
 };
 
+/** Examples of the workflow form (`WORKFLOW_EXAMPLES`): one of a type of
+ * the mock WES service, one of a type that it doesn't run, and a copy of
+ * the built-in federated learning run, whose workflow URL is the name of
+ * a job (the unit tests check the built-in one); the task form has the
+ * built-in examples */
+const workflowExamples = [
+    {
+        name: "CWL hello",
+        description: "Says hello",
+        run: {
+            workflow_url: "https://example.org/workflows/hello.cwl",
+            workflow_type: "CWL",
+            workflow_type_version: "v1.2",
+            workflow_params: { message: "hello" },
+        },
+    },
+    {
+        name: "Nextflow hello",
+        run: {
+            workflow_url: "https://example.org/workflows/hello-nf",
+            workflow_type: "NFL",
+            workflow_type_version: "DSL2",
+        },
+    },
+    {
+        name: "Federated learning",
+        run: {
+            workflow_url: "logreg-fedavg",
+            workflow_type: "NVFLARE",
+            workflow_type_version: "2.9",
+            workflow_params: { sites: ["site-1", "site-2"] },
+        },
+    },
+];
+
 /** A request that the mock WES service received */
 type WesRequest = {
     method: string;
@@ -41,6 +76,9 @@ type RefreshMode = {
     error?: string;
     /** Wait before answering, in ms */
     delayMs?: number;
+    /** Revoke each refresh token once a refresh used it, as providers
+     * that rotate refresh tokens do */
+    rotate?: boolean;
 };
 
 /** A request that the mock TES service received */
@@ -63,4 +101,5 @@ export {
     type RefreshMode,
     type TesRequest,
     type WesRequest,
+    workflowExamples,
 };

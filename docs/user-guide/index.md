@@ -15,7 +15,7 @@ shows what a WES service supports (e.g. workflow languages and versions).
 
 ## Logging in
 
-Use **Login** to log in with LS Login. Krini then sends your access token
+Use **Login** to log in with your deployment's login provider. Krini then sends your access token
 to the TES and WES services you use, so that they know who you are;
 services that require login accept it only if they trust the deployment's
 client (see the
@@ -35,9 +35,25 @@ Your name in the sidebar opens a menu with your e-mail address and
   shows only your own tasks.
 - **Workflows**: choose a WES service, then submit a workflow run (workflow
   URL, type and version, parameters) and follow your runs.
+- **Federated learning**: a federated learning run is a workflow run on a
+  WES service that runs federated learning jobs, such as the NVFlare hub
+  of [nvflare-wes-testbed](https://github.com/elixir-cloud-aai/nvflare-wes-testbed)
+  (workflow type `NVFLARE`, version `2.9`). Choose that service under
+  **Workflows**, choose the workflow type `NVFLARE` and version `2.9`,
+  enter the name of one of its jobs as the workflow URL (e.g.
+  `logreg-fedavg`) and the sites as parameters, e.g.
+  `{"sites": ["site-1", "site-2"]}`; or use the **Federated learning**
+  example. Follow the run to `COMPLETE`; its details list the outputs,
+  such as the path of the trained global model, which Krini can't
+  download yet (see
+  [Federated learning](workflow-examples.md#federated-learning)).
 
-[Workflow examples](workflow-examples.md) has tasks and workflows that are
-known to run, with their inputs.
+To try Krini, use the buttons next to **Use an example:** above the task
+or workflow form: one click fills the form with a small example that needs
+no inputs, which you can submit as it is or change first. The workflow form
+offers only the examples of the workflow languages and versions that the
+selected service runs. Your deployment may offer its own examples, or none.
+[Examples](workflow-examples.md) describes the built-in ones.
 
 ## Privacy
 

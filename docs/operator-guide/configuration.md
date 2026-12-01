@@ -17,7 +17,7 @@ has no `NEXT_PUBLIC_*` variables):
 | --- | --- | --- | --- | --- |
 | `LOGIN_PROVIDERS` | yes | JSON array of login providers, on one line (see [Login](login.md#login-providers)); holds the client secrets | none: no login | `[{"id":"example","issuer":"https://login.example.org/oidc","clientId":"<client ID>","clientSecret":"<client secret>"}]` |
 | `APP_ORIGIN` | yes | Origin at which browsers reach Krini: scheme, host and port if not the default, without path or trailing slash | none | `https://krini.example.org` |
-| `CLOUD_REGISTRY_URL` | yes | Base URL of the registry's API, to which Krini appends `/services` | none | `https://registry.example.org/ga4gh/registry/v1` |
+| `CLOUD_REGISTRY_URL` | yes | Base URL of the registry's API, to which Krini appends `/services`; no query or fragment | none | `https://registry.example.org/ga4gh/registry/v1` |
 | `REDIRECT_TO_APP_ORIGIN` | no | `true` or `false` | `true`: requests at other hosts are redirected to `APP_ORIGIN` | `false` |
 | `OIDC_REDIRECT_URI` | no | URL of `/auth/api/callback` at `APP_ORIGIN` | `<APP_ORIGIN>/auth/api/callback` | `https://krini.example.org/auth/api/callback` |
 | `COMPUTE_ACCESS_REQUEST_URL` | no | URL | none: no link | `https://example.org/compute-access` |
@@ -25,6 +25,8 @@ has no `NEXT_PUBLIC_*` variables):
 | `PRIVACY_CONTACT` | no | Email address or `https` URL | none | `privacy@example.org` |
 | `PRIVACY_NOTICE_URL` | no | `https` URL | none | `https://example.org/privacy` |
 | `PRIVACY_LOGIN_NOTICE_URL` | no | `https` URL | none | `https://login.example.org/privacy` |
+| `TASK_EXAMPLES` | no | JSON array of examples of the task form, on one line (see [Examples](#examples)) | the built-in example; `[]`: none | `[{"name":"Hello","task":{"executors":[{"image":"alpine:3.22","command":["echo","hello"]}]}}]` |
+| `WORKFLOW_EXAMPLES` | no | JSON array of examples of the workflow form, on one line (see [Examples](#examples)) | the built-in examples; `[]`: none | `[{"name":"CWL","run":{"workflow_url":"https://example.org/hello.cwl","workflow_type":"CWL","workflow_type_version":"v1.2"}}]` |
 | `PORT` | no | Port number | `3000` | `8080` |
 | `LISTEN_HOSTNAME` | no | Address of the interface to listen on | `0.0.0.0` (all IPv4 interfaces) | `::` |
 
@@ -32,10 +34,20 @@ has no `NEXT_PUBLIC_*` variables):
 [Running the image](deployment.md#running-the-image)); the login providers
 are described in [Login](login.md), the others below.
 
-Krini doesn't check its settings when it starts: a missing or invalid required setting shows only when a
-page needs it, e.g. as a login page without buttons, an empty list of
-services, or an error at the login or logout. After each change, go
-through [Checking a deployment](deployment.md#checking-a-deployment).
+Krini checks its settings when it starts (see `src/lib/settings.ts`):
+a missing `LOGIN_PROVIDERS`, `APP_ORIGIN` or `CLOUD_REGISTRY_URL`, or an
+invalid `OIDC_REDIRECT_URI`, is logged with the reason and Krini refuses
+to start; `LOGIN_PROVIDERS` without a single usable provider counts as
+missing. In production `APP_ORIGIN` must be `https` — `http` is accepted
+only for localhost, as Secure session cookies need https. Problems of single provider entries — a missing field, a
+duplicate `id`, an entry that isn't an object — are logged too, as
+warnings when another provider is usable, naming the provider `id` and
+the missing field, never `clientSecret`. Other warnings — an invalid
+`COMPUTE_ACCESS_REQUEST_URL`, no provider with
+`computeGroups`/`adminGroups`, or invalid `TASK_EXAMPLES` or
+`WORKFLOW_EXAMPLES` — are logged but don't stop the start.
+After each change, still go through
+[Checking a deployment](deployment.md#checking-a-deployment).
 
 An example with all settings of `.env.example`, in a format that both
 `.env.local` and `docker run --env-file` accept. Don't quote values: Docker
@@ -43,30 +55,34 @@ keeps quotes as part of the value (see
 [Deployment](deployment.md#environment-variables)):
 
 ```env
-# Login providers: a JSON array; each entry configures one OIDC provider
-# (endpoints are discovered via <issuer>/.well-known/openid-configuration)
-# One line only: env files can't carry a multiline value
-LOGIN_PROVIDERS=[{"id":"ls-login","name":"LS Login","logo":"/ls-login-grey-wide.jpg","issuer":"issuer-url","clientId":"your-client-id","clientSecret":"your-client-secret","scopes":["openid","profile","email","eduperson_entitlement","offline_access"],"groupsClaim":"eduperson_entitlement","computeGroups":["your-compute-group"],"adminGroups":["your-admin-group"]}]
+# Login providers: a JSON array; each entry configures one OIDC provider.
+# Endpoints are discovered via <issuer>/.well-known/openid-configuration.
+# Optional per-provider fields: name, logo, scopes (default
+# ["openid","profile","email","offline_access"]), groupsClaim,
+# groupsFromUserinfo (default true), computeGroups, adminGroups,
+# groupSubgroupSeparator.
+LOGIN_PROVIDERS=[{"id":"example-login","name":"Example Login","logo":"https://login.example.org/logo.png","issuer":"https://login.example.org/oidc/","clientId":"<client ID>","clientSecret":"<client secret>","scopes":["openid","profile","email","groups","offline_access"],"groupsClaim":"groups","computeGroups":["krini-compute"],"adminGroups":["krini-admins"]}]
 
-# Optional override of the callback URL (default: <APP_ORIGIN>/auth/api/callback)
-OIDC_REDIRECT_URI=http://localhost:3000/auth/api/callback
+# Optional override of the callback URL (default: <APP_ORIGIN>/auth/api/callback).
+# Must use the same origin as APP_ORIGIN: the session cookies are set for it.
+OIDC_REDIRECT_URI=
 
 # Where users without compute access can request it (shown in the UI)
 COMPUTE_ACCESS_REQUEST_URL=
 
-# Cloud Registry
-CLOUD_REGISTRY_URL=https://registry.elixir-cloud.dev/ga4gh/registry/v1
-
-# Application
+CLOUD_REGISTRY_URL=https://registry.example.org/ga4gh/registry/v1
 APP_ORIGIN=http://localhost:3000
-# Redirect requests at other hosts to APP_ORIGIN (default: true)
-REDIRECT_TO_APP_ORIGIN=true
 
-# Privacy notice (optional)
-PRIVACY_CONTROLLER=Example Institute, Example Street 1, Example City
-PRIVACY_CONTACT=privacy@example.org
-PRIVACY_NOTICE_URL=https://example.org/privacy
-PRIVACY_LOGIN_NOTICE_URL=https://login.example.org/privacy
+# Redirect requests at other hosts than that of APP_ORIGIN to it (default:
+# true; set to false to serve every host as is)
+REDIRECT_TO_APP_ORIGIN=
+
+# Privacy notice (optional): the operator, a contact, and links to the
+# deployment's and the login provider's privacy notices
+PRIVACY_CONTROLLER=
+PRIVACY_CONTACT=
+PRIVACY_NOTICE_URL=
+PRIVACY_LOGIN_NOTICE_URL=
 ```
 
 - `LOGIN_PROVIDERS`: the OpenID Connect providers that users log in with,
@@ -112,7 +128,8 @@ Never expose `clientSecret` values to client-side code: Krini uses no
 the browser loads; never put a secret into one. Some settings are public by
 design and do reach the browser: the login page shows each provider's `id`,
 `name` and `logo`, and the login redirect carries `clientId`, the redirect
-URI and scopes, and the privacy notice shows the `PRIVACY_*` values.
+URI and scopes, the privacy notice shows the `PRIVACY_*` values, and the
+task and workflow forms get `TASK_EXAMPLES` and `WORKFLOW_EXAMPLES`.
 `clientSecret` is only sent from Krini's server to the login provider.
 
 ## Privacy notice
@@ -134,6 +151,68 @@ the server log.
   if it has one.
 - `PRIVACY_LOGIN_NOTICE_URL`: `https` URL of the login provider's privacy
   notice.
+
+## Examples
+
+Members (users with compute access) can fill the task and the workflow
+form with an example in one click ("Use an example"), and submit it without
+typing anything, e.g. in demonstrations and tutorials. Without settings,
+Krini offers built-in examples that run on the services of ELIXIR On-Cloud
+(proTES with TESK behind it for tasks; Conquest and the NVFlare hub of
+nvflare-wes-testbed for workflows); see
+[Examples](../user-guide/workflow-examples.md) for what they do.
+Each deployment can replace them with its own:
+
+- `TASK_EXAMPLES`: a JSON array of objects with `name` (the label of the
+  button), optional `description` (its tooltip) and `task`, a
+  [TES task](https://ga4gh.github.io/task-execution-schemas/docs/) with
+  the fields that the task form has: `name`, `description`, `executors`
+  (`image`, `command`, `workdir`, `stdin`, `stdout`, `stderr`, `env`,
+  `ignore_error`), `inputs` (`url`, `path`, `type`, `content`), `outputs`
+  (`url`, `path`, `path_prefix`, `type`), `resources`, `volumes` and
+  `tags`, under the form's rules: absolute paths for `stdin`, `stdout`,
+  `stderr` and the inputs' and outputs' `path`, a `url` or `content` for
+  each input, a `path_prefix` for an output whose path has wildcards, and
+  resources of at least 0.
+- `WORKFLOW_EXAMPLES`: a JSON array of objects with `name`, optional
+  `description` and `run`, a
+  [WES run request](https://ga4gh.github.io/workflow-execution-service-schemas/docs/)
+  with the fields that the workflow form has: `workflow_url`,
+  `workflow_type`, `workflow_type_version`, `workflow_params`,
+  `workflow_engine_parameters` and `tags` (no attachments).
+  `workflow_url` is an absolute URL or, as WES allows, one relative to
+  the service, such as the name of a job that the service offers. The form
+  offers only the examples of the workflow types and versions that the
+  selected service lists in its service info (the type matched regardless
+  of case, and submitted as the service spells it), or all if it lists
+  none; an example of a type for which the service lists no versions is
+  offered whatever its version. The buttons wait until the form has
+  loaded the service info, which would otherwise overwrite the example's
+  type and version.
+
+Names must be unique within a setting. An empty array (`[]`) offers no
+examples. The examples reach the browser of anyone who can open the
+forms' pages, also without logging in (the buttons show only with compute
+access): put no secrets into them. Krini reads both settings at request
+time and leaves out entries that don't fit the forms (a missing or unknown
+field, a field of the wrong type, a broken rule, a line break in any field
+other than the parameters, a duplicate name, a task input or output URL
+that doesn't parse, a workflow URL with white space in it, white space
+that the form would trim); a value that isn't a JSON array is
+ignored in favour of the built-in examples. Both are logged as warnings when Krini starts. Make
+sure that your examples run on the services that your registry lists.
+For example, a task and a workflow on one line each:
+
+```env
+TASK_EXAMPLES=[{"name":"Hello world","description":"Prints a greeting","task":{"name":"hello","executors":[{"image":"alpine:3.22","command":["echo","Hello world"]}]}}]
+WORKFLOW_EXAMPLES=[{"name":"Nextflow","run":{"workflow_url":"https://github.com/nextflow-io/hello","workflow_type":"NFL","workflow_type_version":"DSL2","workflow_engine_parameters":{"revision":"3c2cdc9823c2b4636e5e3e73e223878099ff5dc9"}}}]
+```
+
+The forms are Cloud Components without a public property for initial
+values yet: Krini sets their internal state (see
+`src/lib/example-forms.ts`). If a new version of the components doesn't
+take it any more, "Use an example" shows an error instead of filling the
+form, and Krini's end-to-end tests fail.
 
 ## Env files
 
