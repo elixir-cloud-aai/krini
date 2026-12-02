@@ -100,23 +100,30 @@ a workflow with one task, which greets the name it gets as its only input
 
 ## Federated learning
 
-**Federated learning**: the demo job `logreg-fedavg` of the NVFlare hub of
-[nvflare-wes-testbed](https://github.com/elixir-cloud-aai/nvflare-wes-testbed),
-which trains a logistic regression model at two sites and averages it
+**Federated learning**: the demo job `logreg-fedavg-4` of the NVFlare hub
+of [nvflare-wes-testbed](https://github.com/elixir-cloud-aai/nvflare-wes-testbed),
+which trains a logistic regression model at four sites and averages it
 (federated averaging). A federated learning run is a WES run like any
 other: the workflow type is `NVFLARE`, version `2.9`, the workflow URL is
 the name of a job that the hub offers, and the parameters name the sites
 (as many as the job takes; the hub's service info lists its sites under
 `tags`). The form offers this example only for services that run
-`NVFLARE` 2.9. Its sites, `site-1` and `site-2`, are those of the hub of
-ELIXIR On-Cloud; for a hub with other sites, change them.
+`NVFLARE` 2.9. Its sites are those of the hub of ELIXIR On-Cloud: the
+TESK (`tesk-fi`, `tesk-cz`) and Poiesis (`poiesis-fi`, `poiesis-cz`)
+deployments of two Nodes, Finland and the Czech Republic, so the run uses
+two TES implementations at two Nodes, each site with its own share of the
+synthetic test data. For a hub with other sites, change them, and choose
+the job for that number of sites (`logreg-fedavg` for two,
+`logreg-fedavg-3` for three).
 
 ```json
 {
-  "workflow_url": "logreg-fedavg",
+  "workflow_url": "logreg-fedavg-4",
   "workflow_type": "NVFLARE",
   "workflow_type_version": "2.9",
-  "workflow_params": { "sites": ["site-1", "site-2"] }
+  "workflow_params": {
+    "sites": ["tesk-fi", "tesk-cz", "poiesis-fi", "poiesis-cz"]
+  }
 }
 ```
 
