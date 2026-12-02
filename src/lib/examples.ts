@@ -188,12 +188,14 @@ const DEFAULT_WORKFLOW_EXAMPLES: WorkflowExample[] = [
     {
         name: "Federated learning",
         description:
-            "NVFlare demo job logreg-fedavg: trains a model at two sites with federated averaging",
+            "NVFlare demo job logreg-fedavg-4: trains a model at four sites with federated averaging",
         run: {
-            workflow_url: "logreg-fedavg",
+            workflow_url: "logreg-fedavg-4",
             workflow_type: "NVFLARE",
             workflow_type_version: "2.9",
-            workflow_params: { sites: ["site-1", "site-2"] },
+            workflow_params: {
+                sites: ["tesk-fi", "tesk-cz", "poiesis-fi", "poiesis-cz"],
+            },
         },
     },
 ];

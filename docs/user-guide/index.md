@@ -41,9 +41,10 @@ Your name in the sidebar opens a menu with your e-mail address and
   (workflow type `NVFLARE`, version `2.9`). Choose that service under
   **Workflows**, choose the workflow type `NVFLARE` and version `2.9`,
   enter the name of one of its jobs as the workflow URL (e.g.
-  `logreg-fedavg`) and the sites as parameters, e.g.
-  `{"sites": ["site-1", "site-2"]}`; or use the **Federated learning**
-  example. Follow the run to `COMPLETE`; its details list the outputs,
+  `logreg-fedavg-4`) and the sites as parameters, e.g.
+  `{"sites": ["tesk-fi", "tesk-cz", "poiesis-fi", "poiesis-cz"]}`; or use
+  the **Federated learning** example. Follow the run to `COMPLETE`; its
+  details list the outputs,
   such as the path of the trained global model, which Krini can't
   download yet (see
   [Federated learning](workflow-examples.md#federated-learning)).

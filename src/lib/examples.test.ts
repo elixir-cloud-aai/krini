@@ -367,10 +367,12 @@ describe("workflowExamples", () => {
         ).map((val) => val.run);
         expect(runs).toEqual([
             {
-                workflow_url: "logreg-fedavg",
+                workflow_url: "logreg-fedavg-4",
                 workflow_type: "NVFLARE",
                 workflow_type_version: "2.9",
-                workflow_params: { sites: ["site-1", "site-2"] },
+                workflow_params: {
+                    sites: ["tesk-fi", "tesk-cz", "poiesis-fi", "poiesis-cz"],
+                },
             },
         ]);
     });

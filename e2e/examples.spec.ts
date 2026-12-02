@@ -118,7 +118,7 @@ test.describe("members", () => {
             page.getByRole("textbox", {
                 name: "https://example.com/workflow.cwl",
             }),
-        ).toHaveValue("logreg-fedavg");
+        ).toHaveValue("logreg-fedavg-4");
         await page.getByRole("button", { name: "Submit Run" }).click();
 
         const submissions = async () =>
@@ -132,11 +132,16 @@ test.describe("members", () => {
                 path: "/runs",
                 authorization: `Bearer ${token}`,
                 fields: {
-                    workflow_url: "logreg-fedavg",
+                    workflow_url: "logreg-fedavg-4",
                     workflow_type: "NVFLARE",
                     workflow_type_version: "2.9",
                     workflow_params: JSON.stringify({
-                        sites: ["site-1", "site-2"],
+                        sites: [
+                            "tesk-fi",
+                            "tesk-cz",
+                            "poiesis-fi",
+                            "poiesis-cz",
+                        ],
                     }),
                 },
             },
