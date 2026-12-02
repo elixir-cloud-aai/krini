@@ -138,7 +138,7 @@ const DEFAULT_TASK_EXAMPLES: TaskExample[] = [
  * The built-in workflows: one per language that Conquest runs, from public
  * GitHub repositories at a full commit SHA, as Conquest requires
  * (`revision`), without inputs; and the demo job of the NVFlare hub of
- * nvflare-wes-testbed, a federated learning run at two sites (the hub's
+ * nvflare-wes-testbed, a federated learning run at four sites (the hub's
  * WES takes the name of a job in its image as the workflow URL, and the
  * sites in the parameters)
  */
