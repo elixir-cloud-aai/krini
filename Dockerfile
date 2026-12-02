@@ -4,7 +4,7 @@
 # in the same pull request
 #
 # Build stage: dependencies, sources and the build; none of it is kept
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -20,7 +20,7 @@ COPY . .
 RUN NEXT_OUTPUT=standalone bun run build
 
 # Runtime stage: only the standalone server, its static files and `public/`
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
 
 # The version of the image, passed by CI (OCI label)
 ARG VERSION=dev
