@@ -122,6 +122,22 @@ describe("loadTrsToolVersion", () => {
         expect(result.trsToolVersion.primaryDescriptorPath).toBe("demo.wdl");
     });
 
+    it("ignores a schema file whose path leaves the tool version", async () => {
+        const { loadTrsToolVersion, get } = await load({
+            [`${versionUrl}/WDL/files`]: [
+                { file_type: "PRIMARY_DESCRIPTOR", path: "demo.wdl" },
+                { file_type: "IO_SCHEMA", path: "../../x.json" },
+            ],
+        });
+        const result = await loadTrsToolVersion({
+            trsUrl,
+            toolId: "demo",
+            versionId: "1.0.0",
+        });
+        expect(result.schema).toBeNull();
+        expect(get).toHaveBeenCalledTimes(3);
+    });
+
     it("doesn't read the schema when the caller brings one", async () => {
         const { loadTrsToolVersion, get } = await load({
             // a broken schema in the registry doesn't matter then
@@ -165,6 +181,8 @@ describe("loadTrsToolVersion", () => {
             "version ID",
         ],
         ["a control character", { toolId: "a\nb" }, 400, "tool ID"],
+        ["a dot as tool ID", { toolId: "." }, 400, "tool ID"],
+        ["two dots as version ID", { versionId: ".." }, 400, "version ID"],
         ["a type that isn't a word", { descriptorType: "../x" }, 400, "type"],
     ])("refuses %s", async (_, change, status, message) => {
         const { loadTrsToolVersion, get } = await load();
@@ -185,6 +203,27 @@ describe("loadTrsToolVersion", () => {
             { [versionUrl]: httpError(404) },
             404,
             "isn't in the tool registry",
+        ],
+        [
+            "the files aren't there",
+            { [`${versionUrl}/WDL/files`]: httpError(404) },
+            404,
+            "has no WDL files",
+        ],
+        [
+            "the descriptor isn't there",
+            { [`${versionUrl}/WDL/descriptor`]: httpError(404) },
+            404,
+            "has no WDL descriptor",
+        ],
+        [
+            "the schema file isn't there",
+            {
+                [`${versionUrl}/WDL/descriptor/ga4gh-io.schema.json`]:
+                    httpError(404),
+            },
+            404,
+            "has no file ga4gh-io.schema.json",
         ],
         [
             "the registry fails",

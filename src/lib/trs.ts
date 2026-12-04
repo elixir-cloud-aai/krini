@@ -82,11 +82,13 @@ function checkId(value: string, name: string) {
     if (
         value.length === 0 ||
         value.length > MAX_ID_LENGTH ||
-        CONTROL.test(value)
+        CONTROL.test(value) ||
+        value === "." ||
+        value === ".."
     ) {
         throw new TrsError(
             400,
-            `The ${name} must have 1 to ${MAX_ID_LENGTH} characters and no control characters.`,
+            `The ${name} must have 1 to ${MAX_ID_LENGTH} characters, no control characters, and must not be "." or "..".`,
         );
     }
 }
@@ -94,11 +96,15 @@ function checkId(value: string, name: string) {
 /**
  * Get a JSON document of the tool registry
  * @param url URL of the document
+ * @param notFound Message for a document that the registry doesn't have
  * @returns The document
  * @throws TrsError 404 if the registry doesn't have it, 502 if it can't
  * be read
  */
-async function get(url: string): Promise<unknown> {
+async function get(
+    url: string,
+    notFound = "The tool version isn't in the tool registry.",
+): Promise<unknown> {
     try {
         const { data } = await axiosBase.get<unknown>(url, {
             headers: { Accept: "application/json" },
@@ -110,10 +116,7 @@ async function get(url: string): Promise<unknown> {
         return data;
     } catch (error) {
         if (axios.isAxiosError(error) && error.response?.status === 404) {
-            throw new TrsError(
-                404,
-                "The tool version isn't in the tool registry.",
-            );
+            throw new TrsError(404, notFound);
         }
         throw new TrsError(502, "Unable to read the tool registry.");
     }
@@ -169,14 +172,22 @@ export async function loadTrsToolVersion({
         );
     }
 
-    const files = await get(`${base}/${segment(type)}/files`);
+    const files = await get(
+        `${base}/${segment(type)}/files`,
+        `The tool version has no ${type} files in the tool registry.`,
+    );
     if (!Array.isArray(files))
         throw new TrsError(
             502,
             "The tool registry's answer isn't a list of files.",
         );
 
-    const descriptor = record(await get(`${base}/${segment(type)}/descriptor`));
+    const descriptor = record(
+        await get(
+            `${base}/${segment(type)}/descriptor`,
+            `The tool version has no ${type} descriptor in the tool registry.`,
+        ),
+    );
     if (descriptor === null)
         throw new TrsError(
             502,
@@ -186,13 +197,17 @@ export async function loadTrsToolVersion({
     const schemaFile = withSchema ? findSchemaFile(files) : null;
     let schema: Record<string, unknown> | null = null;
     if (schemaFile !== null) {
+        // findSchemaFile ignores paths with ".." parts
         const path = schemaFile.path
             .split("/")
             .filter((part) => part !== "")
             .map(segment)
             .join("/");
         const wrapper = record(
-            await get(`${base}/${segment(type)}/descriptor/${path}`),
+            await get(
+                `${base}/${segment(type)}/descriptor/${path}`,
+                `The tool version has no file ${schemaFile.path} in the tool registry.`,
+            ),
         );
         if (typeof wrapper?.content !== "string")
             throw new TrsError(
