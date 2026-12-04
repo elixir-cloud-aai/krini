@@ -8,8 +8,11 @@
  *   JWKS, so the provider signs real RS256 JWTs. Revoked refresh tokens
  *   get 400 `invalid_grant`, as at a real provider;
  * - a service registry (`/ga4gh/registry/v1/services`);
- * - a WES service (`/ga4gh/wes/v1/...`) and a TES service
- *   (`/ga4gh/tes/v1/...`) over `https` with a self-signed certificate,
+ * - a WES service (`/ga4gh/wes/v1/...`), a TES service
+ *   (`/ga4gh/tes/v1/...`) and a tool registry (`/ga4gh/trs/v2/...`, read
+ *   by the app's server: one CWL tool version with an I/O Schema, the
+ *   word count example of the GA4GH I/O Schema, `word-count.schema.json`)
+ *   over `https` with a self-signed certificate,
  *   which the browser calls directly, as with real services, and which
  *   allow the app's origin (CORS);
  * - `/mock/requests`, `/mock/tes-requests` and `/mock/reset` to inspect and
@@ -93,6 +96,10 @@ const user = {
 
 const wesUrl = `https://127.0.0.1:${httpsPort}/ga4gh/wes/v1`;
 const tesUrl = `https://127.0.0.1:${httpsPort}/ga4gh/tes/v1`;
+const trsUrl = `https://127.0.0.1:${httpsPort}/ga4gh/trs/v2`;
+const wordCountSchema: unknown = JSON.parse(
+    readFileSync(join(import.meta.dirname, "word-count.schema.json"), "utf8"),
+);
 
 /** Entries of the registry: the WES service, and entries the app drops */
 const services = [
@@ -121,6 +128,12 @@ const services = [
         name: "Mock TES",
         type: { group: "org.ga4gh", artifact: "tes", version: "1.1.0" },
         url: tesUrl,
+    },
+    {
+        id: "mock-trs",
+        name: "Mock TRS",
+        type: { group: "org.ga4gh", artifact: "trs", version: "2.0.1" },
+        url: trsUrl,
     },
     {
         id: "plain-tes",
@@ -441,6 +454,53 @@ async function handleTes(
     return send(res, 404, { msg: "not found", status_code: 404 }, cors);
 }
 
+/** The tool version of the tool registry: the word count example of the
+ * GA4GH I/O Schema, with its schema as a file of type `OTHER` */
+const trsVersion = "/tools/io-schema-word-count/versions/1.0.0";
+
+/** The tool registry: read by the app's server, without a token */
+function handleTrs(
+    req: IncomingMessage,
+    res: ServerResponse,
+    path: string,
+    cors: Record<string, string>,
+) {
+    if (req.method !== "GET")
+        return send(res, 405, { msg: "not allowed" }, cors);
+    if (path === trsVersion)
+        return send(
+            res,
+            200,
+            {
+                id: "1.0.0",
+                url: `${trsUrl}${trsVersion}`,
+                descriptor_type: ["CWL"],
+                descriptor_type_version: { CWL: ["v1.2"] },
+            },
+            cors,
+        );
+    if (path === `${trsVersion}/CWL/files`)
+        return send(
+            res,
+            200,
+            [
+                { file_type: "PRIMARY_DESCRIPTOR", path: "wc.cwl" },
+                { file_type: "OTHER", path: "ga4gh-io.schema.json" },
+            ],
+            cors,
+        );
+    if (path === `${trsVersion}/CWL/descriptor`)
+        return send(res, 200, { content: "cwlVersion: v1.2" }, cors);
+    if (path === `${trsVersion}/CWL/descriptor/ga4gh-io.schema.json`)
+        return send(
+            res,
+            200,
+            { content: JSON.stringify(wordCountSchema) },
+            cors,
+        );
+    return send(res, 404, { title: "Not found", status: 404 }, cors);
+}
+
 /** WES and TES services */
 async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? "/", wesUrl);
@@ -451,6 +511,10 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         Vary: "Origin",
     };
     if (req.method === "OPTIONS") return send(res, 204, undefined, cors);
+
+    const trsPrefix = new URL(trsUrl).pathname;
+    if (url.pathname.startsWith(trsPrefix))
+        return handleTrs(req, res, url.pathname.slice(trsPrefix.length), cors);
 
     const tesPrefix = new URL(tesUrl).pathname;
     if (url.pathname.startsWith(tesPrefix))

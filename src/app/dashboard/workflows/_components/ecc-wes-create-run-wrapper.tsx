@@ -1,12 +1,15 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ExampleButtons } from "@/components/shared/example-buttons";
 import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
 import { examplesForService, fillWorkflowForm } from "@/lib/example-forms";
 import type { WorkflowExample } from "@/lib/examples";
+import { allowedSchemesFor, engineProfileFor } from "@/lib/io-schema";
+import type { SchemaRun } from "@/lib/schema-run";
 import { useWESStore } from "@/stores/wes";
+import { IoSchemaSource } from "./io-schema-source";
 
 const ECCClientGa4ghWesCreateRuns = dynamic(
     () =>
@@ -33,6 +36,9 @@ export function ECCClientGa4ghWesCreateRunsClient({ examples = [] }: Props) {
     const selectedServer = useWESStore((state) => state.selectedServer);
     const servers = useWESStore((state) => state.servers);
     const container = useRef<HTMLDivElement>(null);
+    // schema mode: the I/O Schema and the TRS tool version to run (#47)
+    const [schemaRun, setSchemaRun] = useState<SchemaRun | null>(null);
+    const [schemaKey, setSchemaKey] = useState(0);
 
     if (
         selectedServer === null ||
@@ -45,30 +51,59 @@ export function ECCClientGa4ghWesCreateRunsClient({ examples = [] }: Props) {
             </div>
         );
 
+    const serviceInfo = servers.find(
+        (server) => server.url === selectedServer,
+    )?.serviceInfo;
     // only the examples of the workflow types and versions that the
     // service runs
     const offered = examplesForService(
         examples,
-        servers.find((server) => server.url === selectedServer)?.serviceInfo
-            ?.workflow_type_versions,
+        serviceInfo?.workflow_type_versions,
     );
 
     return (
         <div className="space-y-4">
-            <ExampleButtons
-                examples={offered}
-                form="workflow"
-                fill={(example) =>
-                    fillWorkflowForm(
-                        container.current?.querySelector(
-                            "ecc-client-ga4gh-wes-run-create",
-                        ) ?? null,
-                        example.run,
-                    )
-                }
+            <IoSchemaSource
+                active={schemaRun !== null}
+                onLoad={(run) => {
+                    setSchemaRun(run);
+                    // a new form for each loaded schema
+                    setSchemaKey((key) => key + 1);
+                }}
+                onClear={() => setSchemaRun(null)}
             />
+            {schemaRun === null && (
+                <ExampleButtons
+                    examples={offered}
+                    form="workflow"
+                    fill={(example) =>
+                        fillWorkflowForm(
+                            container.current?.querySelector(
+                                "ecc-client-ga4gh-wes-run-create",
+                            ) ?? null,
+                            example.run,
+                        )
+                    }
+                />
+            )}
             <div ref={container}>
-                <ECCClientGa4ghWesCreateRuns provider={wesProvider} />
+                {schemaRun === null ? (
+                    <ECCClientGa4ghWesCreateRuns
+                        key="plain"
+                        provider={wesProvider}
+                    />
+                ) : (
+                    <ECCClientGa4ghWesCreateRuns
+                        key={`schema-${schemaKey}`}
+                        provider={wesProvider}
+                        ioSchema={schemaRun.schema}
+                        trsToolVersion={schemaRun.trsToolVersion}
+                        engineProfile={
+                            engineProfileFor(serviceInfo) ?? undefined
+                        }
+                        allowedSchemes={allowedSchemesFor(serviceInfo)}
+                    />
+                )}
             </div>
         </div>
     );

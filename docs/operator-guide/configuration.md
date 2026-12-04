@@ -34,6 +34,14 @@ has no `NEXT_PUBLIC_*` variables):
 [Running the image](deployment.md#running-the-image)); the login providers
 are described in [Login](login.md), the others below.
 
+Krini reads the tool registries (GA4GH TRS services, type `trs`) of the
+service registry too, for workflows with an I/O Schema (see
+[Workflows from I/O Schemas](../user-guide/index.md#workflows-from-io-schemas)):
+its server fetches tool versions and their schemas from them, only over
+`https` and only from registry entries, so register a tool registry there
+to offer its workflows. Without one, the form has no tool registry to
+choose from and works as before.
+
 Krini checks its settings when it starts (see `src/lib/settings.ts`):
 a missing `LOGIN_PROVIDERS`, `APP_ORIGIN` or `CLOUD_REGISTRY_URL`, or an
 invalid `OIDC_REDIRECT_URI`, is logged with the reason and Krini refuses
