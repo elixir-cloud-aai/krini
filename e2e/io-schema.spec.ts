@@ -6,6 +6,7 @@
  * TRS tool version. The mock tool registry serves the word count example
  * of the GA4GH I/O Schema (`e2e/mock/word-count.schema.json`)
  */
+import { resolve } from "node:path";
 import { accessToken, expect, login, test, wesRequests } from "./fixtures";
 import { mockHttpsPort } from "./settings";
 
@@ -74,6 +75,36 @@ test.describe("members", () => {
                 name: "https://example.com/workflow.cwl",
             }),
         ).toBeVisible();
+    });
+
+    test("load an uploaded schema, with the tool and version it names", async ({
+        page,
+    }) => {
+        // the deployment has examples of its own (`e2e/settings.ts`): no demo
+        await expect(
+            page.getByRole("button", { name: "Use the demo workflow" }),
+        ).toHaveCount(0);
+        await page.getByRole("radio", { name: "Upload" }).check();
+        await page
+            .getByLabel("Schema file")
+            .setInputFiles(resolve(__dirname, "mock/word-count.schema.json"));
+        await page.getByRole("button", { name: "Load workflow" }).click();
+        await expect(
+            page.getByRole("textbox", { name: /Text file/ }),
+        ).toBeVisible();
+    });
+
+    test("see why a schema file can't be used", async ({ page }) => {
+        await page.getByRole("radio", { name: "Upload" }).check();
+        await page.getByLabel("Schema file").setInputFiles({
+            name: "schema.json",
+            mimeType: "application/json",
+            buffer: Buffer.from("{"),
+        });
+        await page.getByRole("button", { name: "Load workflow" }).click();
+        await expect(
+            page.getByRole("alert").filter({ hasText: /schema/ }),
+        ).toHaveText("The schema isn't JSON.");
     });
 
     test("see why a tool version can't be loaded", async ({ page }) => {
