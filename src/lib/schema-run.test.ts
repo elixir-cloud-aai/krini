@@ -14,6 +14,15 @@ const result = (schema: unknown = trsSchema) => ({
         descriptorTypeVersions: ["1.1"],
     },
 });
+/** Where the schema of `result()` came from */
+const provenance = (source: string, extra: Record<string, string> = {}) => ({
+    source,
+    trsUrl,
+    toolId: "demo",
+    versionId: "1.0.0",
+    descriptorType: "WDL",
+    ...extra,
+});
 const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status });
 
@@ -42,7 +51,7 @@ describe("loadSchemaRun", () => {
         const fetch = fetcher(json(result()));
         await expect(
             loadSchemaRun(request({ kind: "trs" }), fetch),
-        ).resolves.toEqual(result());
+        ).resolves.toEqual({ ...result(), provenance: provenance("trs") });
         expect(fetch).toHaveBeenCalledWith(
             `/api/workflows/trs-tool-version?${new URLSearchParams({
                 trs: trsUrl,
@@ -72,6 +81,8 @@ describe("loadSchemaRun", () => {
             fetch,
         );
         expect(run.schema).toEqual(uploaded);
+        // the tool version comes from the tool registry's answer
+        expect(run.provenance).toEqual(provenance("upload"));
         expect(fetch).toHaveBeenCalledWith(
             `/api/workflows/trs-tool-version?${new URLSearchParams({
                 trs: trsUrl,
@@ -90,6 +101,9 @@ describe("loadSchemaRun", () => {
             fetch,
         );
         expect(run.schema).toEqual({ title: "by URL" });
+        expect(run.provenance).toEqual(
+            provenance("url", { url: "https://example.org/s.json" }),
+        );
         expect(fetch).toHaveBeenCalledWith("https://example.org/s.json", {
             credentials: "omit",
             headers: { Accept: "application/json" },
@@ -170,9 +184,10 @@ describe("loadSchemaRun", () => {
     it("uses the global fetch by default", async () => {
         const stub = vi.fn(async () => json(result()));
         vi.stubGlobal("fetch", stub);
-        await expect(loadSchemaRun(request({ kind: "trs" }))).resolves.toEqual(
-            result(),
-        );
+        await expect(loadSchemaRun(request({ kind: "trs" }))).resolves.toEqual({
+            ...result(),
+            provenance: provenance("trs"),
+        });
         expect(stub).toHaveBeenCalledOnce();
     });
 });

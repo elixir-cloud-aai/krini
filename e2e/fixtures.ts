@@ -57,6 +57,23 @@ async function wesRequests(): Promise<WesRequest[]> {
 }
 
 /**
+ * Add a run to the mock WES service, as the service would report it
+ * @param run The run: ID, state, run request and outputs
+ */
+async function addWesRun(run: {
+    run_id: string;
+    state: string;
+    request?: Record<string, unknown>;
+    outputs?: unknown;
+}): Promise<void> {
+    const response = await fetch(`${mock}/mock/runs`, {
+        method: "POST",
+        body: JSON.stringify(run),
+    });
+    if (!response.ok) throw new Error(`mock run: HTTP ${response.status}`);
+}
+
+/**
  * Get all requests that the mock TES service received
  * @returns The requests, oldest first
  */
@@ -160,6 +177,7 @@ const test = base.extend<Fixtures>({
 
 export {
     accessToken,
+    addWesRun,
     expect,
     expireAccessToken,
     forgiveProblems,

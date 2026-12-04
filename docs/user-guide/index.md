@@ -100,6 +100,33 @@ info (`supported_filesystem_protocols`). **Use the plain form** goes back
 to the form without a schema; without a schema, Krini always uses that
 form.
 
+### Outputs of runs from I/O Schemas
+
+A run that Krini starts from an I/O Schema records where the schema came
+from in the run's tags: `io_schema.source` (`trs`, `url` or `upload`),
+`io_schema.trs_url`, `io_schema.tool_id`, `io_schema.version_id`,
+`io_schema.descriptor_type` and, for a schema by URL, `io_schema.url`.
+When you open the run's details, Krini finds the schema again from these
+tags, from the tool registry or the URL, and the **Outputs** tab shows
+each output by its title and description, in the schema's order. Outputs
+of runs that didn't complete are marked as partial.
+
+- An **uploaded schema** can't be found again: the run's outputs are
+  shown as the WES service reports them, and the page says why.
+- If the schema **can't be loaded** (e.g. the tool registry is
+  unreachable), the page says so and shows the outputs as reported.
+- Runs **without these tags**, such as runs from the plain form, show
+  their outputs as before.
+
+The tags only help Krini find the schema; they aren't checked, and you
+can change them on runs you start yourself.
+
+Viewing and downloading output files (tables, reports) needs a way for
+your browser to fetch them from the WES service. Conquest reports its
+outputs as `s3://` URIs in the run's bucket and offers no route for users
+to fetch them yet, so on Conquest the outputs are shown with their titles,
+descriptions and URIs only.
+
 ## Privacy
 
 The privacy notice at `/privacy`, linked from the login page and the
