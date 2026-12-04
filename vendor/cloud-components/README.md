@@ -8,15 +8,15 @@ needs before they are released:
 
 | Tarball | Package | Source |
 | --- | --- | --- |
-| `elixir-cloud-wes-2.0.0-alpha.51-io.f28c15c.tgz` | `@elixir-cloud/wes` | `packages/ecc-client-ga4gh-wes` |
-| `elixir-cloud-design-2.0.0-alpha.51-io.f28c15c.tgz` | `@elixir-cloud/design` | `packages/ecc-utils-design` |
+| `elixir-cloud-wes-2.0.0-alpha.51-io.c24a517.tgz` | `@elixir-cloud/wes` | `packages/ecc-client-ga4gh-wes` |
+| `elixir-cloud-design-2.0.0-alpha.51-io.c24a517.tgz` | `@elixir-cloud/design` | `packages/ecc-utils-design` |
 
 Both are built from
 [elixir-cloud-aai/cloud-components](https://github.com/elixir-cloud-aai/cloud-components)
-at commit `f28c15c` (branch `feat/io-run-request-proposal`, PR #614,
-stacked on `feat/io-form-proposal`, PR #613), with `npm run build` and
+at commit `c24a517` (branch `feat/io-run-output-proposal`, PR #615, stacked on PR #614
+and PR #613), with `npm run build` and
 `npm pack` in each package. The version in their `package.json` is set to
-`2.0.0-alpha.51-io.f28c15c` (and the WES package's dependency on the
+`2.0.0-alpha.51-io.c24a517` (and the WES package's dependency on the
 design package to the same), so that they can't be mistaken for the
 published `2.0.0-alpha.51`. Nothing was published.
 

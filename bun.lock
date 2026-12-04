@@ -7,7 +7,7 @@
       "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@elixir-cloud/tes": "^2.0.0-alpha.51",
-        "@elixir-cloud/wes": "file:./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.f28c15c.tgz",
+        "@elixir-cloud/wes": "file:./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.c24a517.tgz",
         "axios": "^1.20.0",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.0",
@@ -41,7 +41,7 @@
     "sharp",
   ],
   "overrides": {
-    "@elixir-cloud/design": "file:./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.f28c15c.tgz",
+    "@elixir-cloud/design": "file:./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.c24a517.tgz",
     "body-parser": "^2.4.0",
     "systeminformation": "^5.33.16",
   },
@@ -134,11 +134,11 @@
 
     "@dotenvx/primitives": ["@dotenvx/primitives@0.8.0", "", {}, "sha512-VYJy0uhFm9zTJ1TxBaW/pA8bjbOM/OttaNMwZ1RHG4JKyRG7DhSdiqD1ipQoAyoD22olUtxbP78W9xY3Wd11bg=="],
 
-    "@elixir-cloud/design": ["@elixir-cloud/design@./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.f28c15c.tgz", { "dependencies": { "@lit/react": "^1.0.2", "ace-builds": "^1.35.0", "dom-accessibility-api": "^0.7.1", "lit": "^2.8.0" } }, "sha512-f91k3OllkRiTLMiT1qlvdD3cbz4fcrkotXr5Hjgoy66t9MlMO5BjQwNLq1ObpQkCEpjXWeIOEmuWzUdTKA+O/w=="],
+    "@elixir-cloud/design": ["@elixir-cloud/design@./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.c24a517.tgz", { "dependencies": { "@lit/react": "^1.0.2", "ace-builds": "^1.35.0", "dom-accessibility-api": "^0.7.1", "lit": "^2.8.0" } }, "sha512-0z38nBxE05YjfP9154vWXlRassltxewr0bUyN/Aw58kfx028YX6j7DZwb26xMBN+/CoBx4l6EFSnswJwz2O5kQ=="],
 
     "@elixir-cloud/tes": ["@elixir-cloud/tes@2.0.0-alpha.51", "", { "dependencies": { "@elixir-cloud/design": "2.0.0-alpha.51", "@lit/react": "^1.0.2", "lit": "^2.8.0" } }, "sha512-ysheVxGyjJ43JGKdSJ9rFyzn1Ps6x+SS/lfyc/NiicZgZMkng+zmPlVkYHo9X5pIOj2Pasnbed5OqxWDCk5OnQ=="],
 
-    "@elixir-cloud/wes": ["@elixir-cloud/wes@./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.f28c15c.tgz", { "dependencies": { "@elixir-cloud/design": "2.0.0-alpha.51-io.f28c15c", "@hyperjump/browser": "^1.6.0", "@hyperjump/json-schema": "^1.18.1", "@lit/react": "^1.0.2", "lit": "^2.8.0", "markdown-it": "^15.0.3" } }, "sha512-zRA68yrADBQMX7FBL9k9IFZdKulTGkoXJbKEwJiBqdxQabKO8aFPD3LEEh4NRbihcVZirJ/Vp0uzbEg69/LApw=="],
+    "@elixir-cloud/wes": ["@elixir-cloud/wes@./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.c24a517.tgz", { "dependencies": { "@elixir-cloud/design": "2.0.0-alpha.51-io.c24a517", "@hyperjump/browser": "^1.6.0", "@hyperjump/json-schema": "^1.18.1", "@lit/react": "^1.0.2", "lit": "^2.8.0", "markdown-it": "^15.0.3" } }, "sha512-BDvb021jcLQHYM0koZnyfJ8qYITy9JmHf19xdcfNUL5lc+bp6YPUxrcfbMcfy2MDnGbdK2j+me2ddlUy/v1SXw=="],
 
     "@emnapi/core": ["@emnapi/core@2.0.0-beta.2", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A=="],
 
