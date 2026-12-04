@@ -78,6 +78,7 @@ describe("loadSchemaRun", () => {
                 tool: "named",
                 version: "2.0.0",
                 type: "WDL",
+                schema: "0",
             })}`,
         );
     });

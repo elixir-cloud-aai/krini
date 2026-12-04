@@ -122,6 +122,23 @@ describe("loadTrsToolVersion", () => {
         expect(result.trsToolVersion.primaryDescriptorPath).toBe("demo.wdl");
     });
 
+    it("doesn't read the schema when the caller brings one", async () => {
+        const { loadTrsToolVersion, get } = await load({
+            // a broken schema in the registry doesn't matter then
+            [`${versionUrl}/WDL/descriptor/ga4gh-io.schema.json`]: {
+                content: "{",
+            },
+        });
+        const result = await loadTrsToolVersion({
+            trsUrl,
+            toolId: "demo",
+            versionId: "1.0.0",
+            withSchema: false,
+        });
+        expect(result.schema).toBeNull();
+        expect(get).toHaveBeenCalledTimes(3);
+    });
+
     it("takes the type that the caller names", async () => {
         const { loadTrsToolVersion } = await load({
             [versionUrl]: {

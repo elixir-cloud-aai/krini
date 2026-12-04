@@ -51,7 +51,8 @@ export type TrsToolVersionResult = {
         descriptorTypeVersions: string[];
         primaryDescriptorUrl?: string;
     };
-    /** The I/O Schema, or `null` if the tool version has none */
+    /** The I/O Schema, or `null` if the tool version has none or it
+     * wasn't asked for */
     schema: Record<string, unknown> | null;
 };
 
@@ -62,6 +63,9 @@ type Request = {
     versionId: string;
     /** Descriptor type; else the tool version's only one */
     descriptorType?: string;
+    /** Whether to read the tool version's schema (default: yes); not when
+     * the user brings one */
+    withSchema?: boolean;
 };
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -130,6 +134,7 @@ export async function loadTrsToolVersion({
     toolId,
     versionId,
     descriptorType,
+    withSchema = true,
 }: Request): Promise<TrsToolVersionResult> {
     checkId(toolId, "tool ID");
     checkId(versionId, "version ID");
@@ -178,7 +183,7 @@ export async function loadTrsToolVersion({
             "The tool registry's answer isn't a descriptor.",
         );
 
-    const schemaFile = findSchemaFile(files);
+    const schemaFile = withSchema ? findSchemaFile(files) : null;
     let schema: Record<string, unknown> | null = null;
     if (schemaFile !== null) {
         const path = schemaFile.path

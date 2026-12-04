@@ -1,6 +1,7 @@
 /**
  * A tool version of a tool registry, for the workflow form in schema mode
- * (`GET ?trs=<TRS URL>&tool=<tool ID>&version=<version ID>[&type=<type>]`):
+ * (`GET ?trs=<TRS URL>&tool=<tool ID>&version=<version ID>[&type=<type>]
+ * [&schema=0]`, the last without the schema):
  * the descriptor type, the TRS tool version reference and the I/O Schema
  * (see `src/lib/trs.ts`). Only tool registries of the service registry are
  * read, so that the route can't be used to reach other hosts.
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
     const toolId = params.get("tool");
     const versionId = params.get("version");
     const descriptorType = params.get("type") ?? undefined;
+    // `schema=0`: the user brings the schema (upload or URL)
+    const withSchema = params.get("schema") !== "0";
     if (!trs || toolId === null || versionId === null) {
         return failure(
             400,
@@ -43,6 +46,7 @@ export async function GET(request: Request) {
             toolId,
             versionId,
             descriptorType,
+            withSchema,
         });
         return NextResponse.json(result, { headers });
     } catch (error) {

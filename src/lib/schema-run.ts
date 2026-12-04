@@ -89,6 +89,8 @@ export async function loadSchemaRun(
         version: versionId,
     });
     if (named.descriptorType) params.set("type", named.descriptorType);
+    // the tool registry's schema isn't needed (nor read) then
+    if (ownSchema !== null) params.set("schema", "0");
     let response: Response;
     try {
         response = await fetcher(`/api/workflows/trs-tool-version?${params}`);

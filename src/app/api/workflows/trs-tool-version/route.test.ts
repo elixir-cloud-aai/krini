@@ -64,6 +64,23 @@ describe("GET /api/workflows/trs-tool-version", () => {
         });
     });
 
+    it("leaves out the schema with schema=0", async () => {
+        const { GET, get } = await load();
+        const response = await GET(
+            request({
+                trs: trsUrl,
+                tool: "demo",
+                version: "1.0.0",
+                schema: "0",
+            }),
+        );
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toMatchObject({ schema: null });
+        expect(get.mock.calls.map(([url]) => url)).not.toContain(
+            `${versionUrl}/WDL/descriptor/ga4gh-io.schema.json`,
+        );
+    });
+
     it("passes the type on", async () => {
         const { GET } = await load();
         const response = await GET(
