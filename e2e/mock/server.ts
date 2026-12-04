@@ -177,7 +177,14 @@ const revokedRefreshTokens = new Set<string>();
 /** How the provider answers refresh token grants (`/mock/refresh`) */
 let refreshMode: RefreshMode = {};
 /** Runs that the WES service accepted */
-const runs: { run_id: string; state: string }[] = [];
+/** Runs of the mock WES service: what `GET /runs/{id}` answers */
+type MockRun = {
+    run_id: string;
+    state: string;
+    request?: Record<string, unknown>;
+    outputs?: unknown;
+};
+const runs: MockRun[] = [];
 /** Requests that the WES service received, for the tests */
 const requests: WesRequest[] = [];
 /** Tasks that the TES service accepted */
@@ -368,6 +375,13 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET" && url.pathname === "/mock/tes-requests")
         return send(res, 200, tesRequests);
 
+    // a run as the WES service would report it, e.g. a finished one
+    if (req.method === "POST" && url.pathname === "/mock/runs") {
+        const run = JSON.parse(await bodyOf(req)) as MockRun;
+        runs.push(run);
+        return send(res, 201, run);
+    }
+
     if (req.method === "POST" && url.pathname === "/mock/reset") {
         requests.length = 0;
         runs.length = 0;
@@ -555,6 +569,7 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
                 "workflow_type",
                 "workflow_type_version",
                 "workflow_params",
+                "tags",
             ].map((name) => [name, String(form?.get(name) ?? "")]),
         );
         requests[requests.length - 1].fields = fields;
@@ -575,7 +590,27 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
                 { msg: "invalid run request", status_code: 400 },
                 cors,
             );
-        const run = { run_id: `run-${runs.length + 1}`, state: "QUEUED" };
+        let tags: unknown = {};
+        try {
+            tags = fields.tags ? JSON.parse(fields.tags) : {};
+        } catch {
+            return send(
+                res,
+                400,
+                { msg: "invalid run request", status_code: 400 },
+                cors,
+            );
+        }
+        const run: MockRun = {
+            run_id: `run-${runs.length + 1}`,
+            state: "QUEUED",
+            request: {
+                workflow_url: fields.workflow_url,
+                workflow_type: fields.workflow_type,
+                workflow_type_version: fields.workflow_type_version,
+                tags,
+            },
+        };
         runs.push(run);
         return send(res, 200, { run_id: run.run_id }, cors);
     }
@@ -585,7 +620,12 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         return send(
             res,
             200,
-            { run_id: run.run_id, state: run.state, request: {} },
+            {
+                run_id: run.run_id,
+                state: run.state,
+                request: run.request ?? {},
+                ...(run.outputs === undefined ? {} : { outputs: run.outputs }),
+            },
             cors,
         );
 
