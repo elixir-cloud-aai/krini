@@ -107,6 +107,19 @@ test.describe("members", () => {
         ).toHaveText("The schema isn't JSON.");
     });
 
+    test("see that a schema file is too large", async ({ page }) => {
+        await page.getByRole("radio", { name: "Upload" }).check();
+        await page.getByLabel("Schema file").setInputFiles({
+            name: "schema.json",
+            mimeType: "application/json",
+            buffer: Buffer.alloc(1024 * 1024 + 1, " "),
+        });
+        await page.getByRole("button", { name: "Load workflow" }).click();
+        await expect(
+            page.getByRole("alert").filter({ hasText: /schema/ }),
+        ).toHaveText("The schema is larger than 1 MiB.");
+    });
+
     test("see why a tool version can't be loaded", async ({ page }) => {
         await page.getByRole("textbox", { name: "Tool ID" }).fill("missing");
         await page.getByRole("textbox", { name: "Version ID" }).fill("1.0.0");

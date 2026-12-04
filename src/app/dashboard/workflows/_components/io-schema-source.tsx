@@ -3,7 +3,7 @@ import { FileJson, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { IoSchemaDemo } from "@/lib/io-schema";
+import { type IoSchemaDemo, MAX_SCHEMA_BYTES } from "@/lib/io-schema";
 import {
     loadSchemaRun,
     type SchemaRun,
@@ -71,6 +71,9 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
             let source: SchemaSource;
             if (kind === "upload") {
                 if (!file) throw new Error("Choose a schema file.");
+                // don't read a huge file into the tab
+                if (file.size > MAX_SCHEMA_BYTES)
+                    throw new Error("The schema is larger than 1 MiB.");
                 source = { kind, text: await file.text() };
             } else if (kind === "url") {
                 source = { kind, url };
