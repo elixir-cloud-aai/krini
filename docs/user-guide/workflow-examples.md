@@ -98,6 +98,27 @@ a workflow with one task, which greets the name it gets as its only input
 }
 ```
 
+## I/O Schema demo
+
+**Use the demo workflow** (under **Workflow from a tool registry**; see
+[Workflows from I/O Schemas](index.md#workflows-from-io-schemas)) enters
+the tool `ga4gh-io-schema-demo`, version `1.0.0`: the demo workflow of the
+[GA4GH I/O Schema](https://github.com/elixir-cloud-aai/ga4gh-io-schema)
+(`examples/demo/`, Apache-2.0), published with its schema in the tool
+registry of ELIXIR On-Cloud (TRS-Filer). It is a WDL 1.1 workflow that
+filters aligned reads (BAM) by mapping quality and flags, sorts and
+indexes them, and reports statistics before and after filtering. Its only
+required input is the BAM file, by an `https` or `s3` URL; the schema
+proposes a small public test file (from nf-core's test data), which the
+form shows as an example.
+
+It runs on WES services that run WDL 1.1 and can fetch the workflow, such
+as Conquest: Krini takes the repository and the commit from the
+descriptor's source URL in TRS (`raw.githubusercontent.com`, at a full
+commit). Other tool registries need not have it; Krini offers the button
+only with its built-in examples (a deployment with examples of its own
+doesn't show it).
+
 ## Federated learning
 
 **Federated learning**: the demo job `logreg-fedavg-4` of the NVFlare hub

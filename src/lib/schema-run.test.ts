@@ -1,0 +1,178 @@
+import { describe, expect, it, vi } from "vitest";
+import { loadSchemaRun } from "./schema-run";
+
+const trsUrl = "https://trs.example.org/ga4gh/trs/v2";
+const trsSchema = { title: "from TRS" };
+const result = (schema: unknown = trsSchema) => ({
+    descriptorType: "WDL",
+    schema,
+    trsToolVersion: {
+        trsUrl,
+        toolId: "demo",
+        versionId: "1.0.0",
+        primaryDescriptorPath: "demo.wdl",
+        descriptorTypeVersions: ["1.1"],
+    },
+});
+const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status });
+
+/**
+ * A fetch that answers Krini's route and the schema URL
+ * @param route Answer of the route
+ * @param schemaUrl Answer of the schema URL (an error: a network error)
+ */
+function fetcher(route: Response | Error, schemaUrl?: Response | Error) {
+    return vi.fn(async (url: string | URL | Request) => {
+        const reply = String(url).startsWith("/api/") ? route : schemaUrl;
+        if (reply instanceof Error) throw reply;
+        return reply as Response;
+    }) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+}
+
+const request = (source: Parameters<typeof loadSchemaRun>[0]["source"]) => ({
+    trsUrl,
+    toolId: "demo",
+    versionId: "1.0.0",
+    source,
+});
+
+describe("loadSchemaRun", () => {
+    it("takes the schema of the tool registry", async () => {
+        const fetch = fetcher(json(result()));
+        await expect(
+            loadSchemaRun(request({ kind: "trs" }), fetch),
+        ).resolves.toEqual(result());
+        expect(fetch).toHaveBeenCalledWith(
+            `/api/workflows/trs-tool-version?${new URLSearchParams({
+                trs: trsUrl,
+                tool: "demo",
+                version: "1.0.0",
+            })}`,
+        );
+    });
+
+    it("prefers an uploaded schema and takes tool, version and type from it", async () => {
+        const uploaded = {
+            title: "uploaded",
+            "x-ga4gh-workflow": {
+                trs_tool_id: "named",
+                trs_version_id: "2.0.0",
+                descriptor_type: "WDL",
+            },
+        };
+        const fetch = fetcher(json(result(null)));
+        const run = await loadSchemaRun(
+            {
+                trsUrl,
+                toolId: " ",
+                versionId: "",
+                source: { kind: "upload", text: JSON.stringify(uploaded) },
+            },
+            fetch,
+        );
+        expect(run.schema).toEqual(uploaded);
+        expect(fetch).toHaveBeenCalledWith(
+            `/api/workflows/trs-tool-version?${new URLSearchParams({
+                trs: trsUrl,
+                tool: "named",
+                version: "2.0.0",
+                type: "WDL",
+                schema: "0",
+            })}`,
+        );
+    });
+
+    it("fetches a schema by URL, without credentials", async () => {
+        const fetch = fetcher(json(result()), json({ title: "by URL" }));
+        const run = await loadSchemaRun(
+            request({ kind: "url", url: "https://example.org/s.json" }),
+            fetch,
+        );
+        expect(run.schema).toEqual({ title: "by URL" });
+        expect(fetch).toHaveBeenCalledWith("https://example.org/s.json", {
+            credentials: "omit",
+            headers: { Accept: "application/json" },
+        });
+    });
+
+    it.each([
+        [
+            "a schema URL that isn't HTTPS",
+            request({ kind: "url", url: "http://example.org/s.json" }),
+            fetcher(json(result())),
+            "must be an HTTPS URL",
+        ],
+        [
+            "an unreachable schema URL",
+            request({ kind: "url", url: "https://example.org/s.json" }),
+            fetcher(json(result()), new TypeError("CORS")),
+            "cross-origin",
+        ],
+        [
+            "a schema URL that fails",
+            request({ kind: "url", url: "https://example.org/s.json" }),
+            fetcher(json(result()), new Response("", { status: 404 })),
+            "HTTP 404",
+        ],
+        [
+            "an upload that isn't JSON",
+            request({ kind: "upload", text: "{" }),
+            fetcher(json(result())),
+            "isn't JSON",
+        ],
+        [
+            "no tool registry",
+            { ...request({ kind: "trs" }), trsUrl: "" },
+            fetcher(json(result())),
+            "Choose a tool registry",
+        ],
+        [
+            "no tool",
+            { ...request({ kind: "trs" }), toolId: "" },
+            fetcher(json(result())),
+            "Name the tool",
+        ],
+        [
+            "no version",
+            { ...request({ kind: "upload", text: "{}" }), versionId: "" },
+            fetcher(json(result())),
+            "Name the tool",
+        ],
+        [
+            "an unreachable server",
+            request({ kind: "trs" }),
+            fetcher(new TypeError("offline")),
+            "Unable to reach Krini's server",
+        ],
+        [
+            "an error of the route",
+            request({ kind: "trs" }),
+            fetcher(json({ error: "The tool version isn't there." }, 404)),
+            "The tool version isn't there.",
+        ],
+        [
+            "an error of the route without a message",
+            request({ kind: "trs" }),
+            fetcher(new Response("oops", { status: 500 })),
+            "HTTP 500",
+        ],
+        [
+            "a tool version without a schema",
+            request({ kind: "trs" }),
+            fetcher(json(result(null))),
+            "has no I/O Schema",
+        ],
+    ])("fails with %s", async (_, choice, fetch, message) => {
+        await expect(loadSchemaRun(choice, fetch)).rejects.toThrow(message);
+    });
+
+    it("uses the global fetch by default", async () => {
+        const stub = vi.fn(async () => json(result()));
+        vi.stubGlobal("fetch", stub);
+        await expect(loadSchemaRun(request({ kind: "trs" }))).resolves.toEqual(
+            result(),
+        );
+        expect(stub).toHaveBeenCalledOnce();
+    });
+});

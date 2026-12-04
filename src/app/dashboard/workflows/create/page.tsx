@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { ComputeGate } from "@/components/shared/compute-gate";
 import { Button } from "@/components/ui/button";
 import { workflowExamples } from "@/lib/examples";
+import { ioSchemaDemo } from "@/lib/io-schema";
 import {
     ECCClientGa4ghWesCreateRunsClient,
     WESServerList,
@@ -14,6 +15,7 @@ import { WorkflowValidator } from "../_components/workflow-validator";
 async function Page() {
     await connection();
     const { examples } = workflowExamples();
+    const demo = ioSchemaDemo();
 
     return (
         <div className="space-y-6">
@@ -56,6 +58,7 @@ async function Page() {
                     <div className="overflow-hidden px-2">
                         <ECCClientGa4ghWesCreateRunsClient
                             examples={examples}
+                            ioSchemaDemo={demo}
                         />
                     </div>
                 </WorkflowValidator>
