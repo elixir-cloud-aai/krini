@@ -73,8 +73,8 @@ inputs, checks your values as you type, and builds the run request.
 1. Choose a WES service.
 2. Under **Workflow from a tool registry**, choose a tool registry (the
    GA4GH TRS services of the service registry) and enter the tool ID and
-   version ID of the workflow; **Use the demo workflow** enters those of
-   the demo of the I/O Schema (see
+   version ID of the workflow; **Use the demo workflow**, if your
+   deployment offers it, enters those of the demo of the I/O Schema (see
    [I/O Schema demo](workflow-examples.md#io-schema-demo)).
 3. Choose where the schema comes from: **From the tool registry** (a file
    of type `IO_SCHEMA`, or `ga4gh-io.schema.json` of type `OTHER` next to

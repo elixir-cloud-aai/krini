@@ -115,7 +115,9 @@ form shows as an example.
 It runs on WES services that run WDL 1.1 and can fetch the workflow, such
 as Conquest: Krini takes the repository and the commit from the
 descriptor's source URL in TRS (`raw.githubusercontent.com`, at a full
-commit). Other tool registries need not have it.
+commit). Other tool registries need not have it; Krini offers the button
+only with its built-in examples (a deployment with examples of its own
+doesn't show it).
 
 ## Federated learning
 
