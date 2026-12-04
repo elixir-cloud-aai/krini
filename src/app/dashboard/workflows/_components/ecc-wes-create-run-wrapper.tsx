@@ -6,7 +6,11 @@ import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
 import { examplesForService, fillWorkflowForm } from "@/lib/example-forms";
 import type { WorkflowExample } from "@/lib/examples";
-import { allowedSchemesFor, engineProfileFor } from "@/lib/io-schema";
+import {
+    allowedSchemesFor,
+    engineProfileFor,
+    type IoSchemaDemo,
+} from "@/lib/io-schema";
 import type { SchemaRun } from "@/lib/schema-run";
 import { useWESStore } from "@/stores/wes";
 import { IoSchemaSource } from "./io-schema-source";
@@ -29,9 +33,14 @@ const ECCClientGa4ghWesCreateRuns = dynamic(
 type Props = {
     /** Examples that fill the form (`WORKFLOW_EXAMPLES`) */
     examples?: WorkflowExample[];
+    /** The demo of the I/O Schema panel (`ioSchemaDemo`), or none */
+    ioSchemaDemo?: IoSchemaDemo | null;
 };
 
-export function ECCClientGa4ghWesCreateRunsClient({ examples = [] }: Props) {
+export function ECCClientGa4ghWesCreateRunsClient({
+    examples = [],
+    ioSchemaDemo = null,
+}: Props) {
     const { wesProvider } = useWESProvider();
     const selectedServer = useWESStore((state) => state.selectedServer);
     const servers = useWESStore((state) => state.servers);
@@ -64,6 +73,7 @@ export function ECCClientGa4ghWesCreateRunsClient({ examples = [] }: Props) {
     return (
         <div className="space-y-4">
             <IoSchemaSource
+                demo={ioSchemaDemo}
                 active={schemaRun !== null}
                 onLoad={(run) => {
                     setSchemaRun(run);

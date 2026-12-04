@@ -137,7 +137,9 @@ export function allowedSchemesFor(serviceInfo: unknown): string[] | undefined {
  * into the tool registry fields: a WDL 1.1 workflow that filters, sorts
  * and indexes aligned reads, published with its schema in ELIXIR
  * On-Cloud's tool registry (TRS-Filer) and runnable on Conquest, whose
- * profile takes its GitHub source from the TRS descriptor URL
+ * profile takes its GitHub source from the TRS descriptor URL. Like the
+ * built-in examples of the forms (`src/lib/examples.ts`), it is offered
+ * only while the deployment has no examples of its own (see `ioSchemaDemo`)
  */
 export const IO_SCHEMA_DEMO = {
     toolId: "ga4gh-io-schema-demo",
@@ -145,3 +147,23 @@ export const IO_SCHEMA_DEMO = {
     description:
         "I/O Schema demo (WDL 1.1): filters aligned reads by mapping quality, sorts and indexes them, and reports statistics",
 } as const;
+
+/** The demo workflow that the panel offers */
+export type IoSchemaDemo = {
+    toolId: string;
+    versionId: string;
+    description: string;
+};
+
+/**
+ * The demo workflow to offer: `IO_SCHEMA_DEMO` with the built-in examples
+ * (`WORKFLOW_EXAMPLES` unset), none when the deployment sets its own
+ * examples, as the demo runs on the services of ELIXIR On-Cloud only
+ * @param env The environment, read on the server
+ * @returns The demo, or `null`
+ */
+export function ioSchemaDemo(
+    env: Record<string, string | undefined> = process.env,
+): IoSchemaDemo | null {
+    return env.WORKFLOW_EXAMPLES === undefined ? { ...IO_SCHEMA_DEMO } : null;
+}

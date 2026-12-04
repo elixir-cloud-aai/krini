@@ -3,7 +3,7 @@ import { FileJson, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { IO_SCHEMA_DEMO } from "@/lib/io-schema";
+import type { IoSchemaDemo } from "@/lib/io-schema";
 import {
     loadSchemaRun,
     type SchemaRun,
@@ -18,6 +18,8 @@ type Props = {
     onLoad: (run: SchemaRun) => void;
     /** Switch the form back to the plain WES form */
     onClear: () => void;
+    /** The demo workflow to offer, or none */
+    demo: IoSchemaDemo | null;
 };
 
 type SourceKind = SchemaSource["kind"];
@@ -34,7 +36,7 @@ const SOURCES: { kind: SourceKind; label: string }[] = [
  * Loading it switches the workflow form to schema mode; without it, the
  * plain WES form is used
  */
-export function IoSchemaSource({ active, onLoad, onClear }: Props) {
+export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
     const id = useId();
     const [servers, setServers] = useState<TrsServer[] | null>(null);
     const [trsUrl, setTrsUrl] = useState("");
@@ -199,18 +201,20 @@ export function IoSchemaSource({ active, onLoad, onClear }: Props) {
                     )}
                     Load workflow
                 </Button>
-                <Button
-                    type="button"
-                    variant="outline"
-                    title={IO_SCHEMA_DEMO.description}
-                    onClick={() => {
-                        setToolId(IO_SCHEMA_DEMO.toolId);
-                        setVersionId(IO_SCHEMA_DEMO.versionId);
-                        setKind("trs");
-                    }}
-                >
-                    Use the demo workflow
-                </Button>
+                {demo && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        title={demo.description}
+                        onClick={() => {
+                            setToolId(demo.toolId);
+                            setVersionId(demo.versionId);
+                            setKind("trs");
+                        }}
+                    >
+                        Use the demo workflow
+                    </Button>
+                )}
                 {active && (
                     <Button type="button" variant="ghost" onClick={onClear}>
                         Use the plain form

@@ -1,9 +1,10 @@
 import { conquestEngineProfile } from "@elixir-cloud/wes/utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
     allowedSchemesFor,
     engineProfileFor,
     IO_SCHEMA_DEMO,
+    ioSchemaDemo,
     MAX_SCHEMA_BYTES,
     parseSchemaText,
     SchemaSourceError,
@@ -139,5 +140,26 @@ describe("IO_SCHEMA_DEMO", () => {
             toolId: "ga4gh-io-schema-demo",
             versionId: "1.0.0",
         });
+    });
+});
+
+describe("ioSchemaDemo", () => {
+    it("offers the demo with the built-in examples", () => {
+        expect(ioSchemaDemo({})).toEqual(IO_SCHEMA_DEMO);
+    });
+
+    it.each([
+        ["[]"],
+        ['[{"name":"x"}]'],
+        [""],
+    ])("offers none with the deployment's examples (%j)", (value) => {
+        expect(ioSchemaDemo({ WORKFLOW_EXAMPLES: value })).toBeNull();
+    });
+
+    it("reads the environment by default", () => {
+        vi.stubEnv("WORKFLOW_EXAMPLES", undefined);
+        expect(ioSchemaDemo()).toEqual(IO_SCHEMA_DEMO);
+        vi.stubEnv("WORKFLOW_EXAMPLES", "[]");
+        expect(ioSchemaDemo()).toBeNull();
     });
 });
