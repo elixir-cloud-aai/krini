@@ -3,6 +3,7 @@ import {
     loadRunSchema,
     provenanceFromTags,
     provenanceTags,
+    runSchemaState,
     type SchemaProvenance,
     withRunTags,
 } from "./run-schema";
@@ -93,6 +94,66 @@ describe("provenanceFromTags", () => {
         ],
     ])("finds nothing in %s", (_, tags) => {
         expect(provenanceFromTags(tags)).toBeNull();
+    });
+});
+
+describe("runSchemaState", () => {
+    it("has none without provenance", async () => {
+        const fetch = fetcher(json({}));
+        await expect(runSchemaState(null, fetch)).resolves.toEqual({
+            state: "none",
+        });
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("loads the schema", async () => {
+        const fetch = fetcher(json({ schema }));
+        await expect(runSchemaState(fromTrs, fetch)).resolves.toEqual({
+            state: "loaded",
+            schema,
+        });
+    });
+
+    it("says that an uploaded schema can't be found again", async () => {
+        await expect(
+            runSchemaState({ ...fromTrs, source: "upload" }, fetcher(json({}))),
+        ).resolves.toEqual({ state: "uploaded" });
+    });
+
+    it("has none when the tool version has no schema", async () => {
+        await expect(
+            runSchemaState(fromTrs, fetcher(json({ schema: null }))),
+        ).resolves.toEqual({ state: "none" });
+    });
+
+    it("reports why the schema can't be loaded", async () => {
+        await expect(
+            runSchemaState(fromTrs, fetcher(new TypeError("offline"))),
+        ).resolves.toEqual({
+            state: "failed",
+            message: "Unable to reach Krini's server.",
+        });
+    });
+
+    it("reports errors that aren't Errors", async () => {
+        // an answer whose body can't even be asked for
+        const fetch = vi.fn(async () => ({
+            get json(): never {
+                throw "odd";
+            },
+        })) as unknown as typeof globalThis.fetch;
+        await expect(runSchemaState(fromTrs, fetch)).resolves.toEqual({
+            state: "failed",
+            message: "odd",
+        });
+    });
+
+    it("uses the global fetch by default", async () => {
+        vi.stubGlobal("fetch", fetcher(json({ schema })));
+        await expect(runSchemaState(fromTrs)).resolves.toEqual({
+            state: "loaded",
+            schema,
+        });
     });
 });
 

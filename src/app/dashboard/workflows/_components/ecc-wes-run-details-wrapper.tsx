@@ -5,10 +5,11 @@ import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
 import { RunFilesOutputProvider } from "@/lib/run-files";
 import {
-    loadRunSchema,
     provenanceFromTags,
-    type SchemaProvenance,
+    type RunSchema,
+    runSchemaState,
 } from "@/lib/run-schema";
+import type { TokenWesProvider } from "@/lib/service-providers";
 import { useWESStore } from "@/stores/wes";
 import { WESServerList } from "./wes-server-list";
 
@@ -26,13 +27,6 @@ const ECCClientGa4ghWesRun = dynamic(
         ),
     },
 );
-
-/** The I/O Schema of the run, if Krini can find it again (#132) */
-type RunSchema =
-    | { state: "none" }
-    | { state: "loaded"; schema: Record<string, unknown> }
-    | { state: "uploaded" }
-    | { state: "failed"; message: string };
 
 /**
  * Find the I/O Schema of the run shown, from the tags of its run request
@@ -55,28 +49,49 @@ function useRunSchema() {
             setRunSchema({ state: "none" });
             return;
         }
-        load(provenance).then((next) => {
+        runSchemaState(provenance).then((next) => {
             // a newer run log may have named another source meanwhile
-            if (loaded.current === key) setRunSchema(next);
+            if (loaded.current !== key) return;
+            setRunSchema(next);
+            // the next run log (refresh) tries a failed load again
+            if (next.state === "failed") loaded.current = null;
         });
     }, []);
 
     return { runSchema, onRunLog };
 }
 
-async function load(provenance: SchemaProvenance): Promise<RunSchema> {
-    try {
-        const schema = await loadRunSchema(provenance);
-        if (schema !== null) return { state: "loaded", schema };
-        return provenance.source === "upload"
-            ? { state: "uploaded" }
-            : { state: "none" };
-    } catch (error) {
-        return {
-            state: "failed",
-            message: error instanceof Error ? error.message : String(error),
-        };
-    }
+/**
+ * One run of one service, with the schema state of that run: keyed by
+ * both, so another run starts without the previous run's schema
+ * @param props.provider The service's WES provider
+ * @param props.runId ID of the run
+ * @param props.outputProvider Fetches its output files
+ */
+function RunView({
+    provider,
+    runId,
+    outputProvider,
+}: {
+    provider: TokenWesProvider;
+    runId: string;
+    outputProvider?: RunFilesOutputProvider;
+}) {
+    const { runSchema, onRunLog } = useRunSchema();
+    return (
+        <>
+            <RunSchemaNotice runSchema={runSchema} />
+            <ECCClientGa4ghWesRun
+                provider={provider}
+                runId={runId}
+                onEccRunLogChanged={onRunLog}
+                outputProvider={outputProvider}
+                ioSchema={
+                    runSchema.state === "loaded" ? runSchema.schema : undefined
+                }
+            />
+        </>
+    );
 }
 
 /**
@@ -120,7 +135,6 @@ export function ECCClientGa4ghWesRunClient({
     const selectedServer = useWESStore((state) => state.selectedServer);
     const setSelectedServer = useWESStore((state) => state.setSelectedServer);
     const { wesProvider } = useWESProvider();
-    const { runSchema, onRunLog } = useRunSchema();
     const outputProvider = useMemo(
         () =>
             selectedServer
@@ -173,16 +187,11 @@ export function ECCClientGa4ghWesRunClient({
                     WES instance: {name}
                 </p>
             ) : null}
-            <RunSchemaNotice runSchema={runSchema} />
-            <ECCClientGa4ghWesRun
+            <RunView
                 key={`${selectedServer} ${runId}`}
                 provider={wesProvider}
                 runId={runId}
-                onEccRunLogChanged={onRunLog}
                 outputProvider={outputProvider}
-                ioSchema={
-                    runSchema.state === "loaded" ? runSchema.schema : undefined
-                }
             />
         </div>
     );

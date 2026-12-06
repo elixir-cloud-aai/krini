@@ -64,8 +64,39 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
         ).resolves.toBe(presigned);
     });
 
+    it("asks a service at the origin's root", async () => {
+        const root = "https://wes.example.org";
+        const fetch = fetcher(json({ url: presigned }));
+        const answer = vi.fn(async () => json({ url: presigned }));
+        await expect(
+            new RunFilesOutputProvider(
+                `${root}/`,
+                async () => "",
+                answer as unknown as typeof globalThis.fetch,
+            ).getDownloadUrl(`${root}/runs/r1/files/outputs/a.txt`),
+        ).resolves.toBe(presigned);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("passes an abort while reading the answer on", async () => {
+        const abort = new DOMException("aborted", "AbortError");
+        const answer = new Response("{}");
+        vi.spyOn(answer, "json").mockRejectedValue(abort);
+        await expect(
+            provider(fetcher(answer)).getDownloadUrl(file),
+        ).rejects.toBe(abort);
+    });
+
     it.each([
         ["an s3 URI", "s3://bucket/run/outputs/counts.tsv"],
+        [
+            "dot segments out of the route",
+            `${base}/runs/r1/files/../../service-info`,
+        ],
+        [
+            "encoded dot segments",
+            `${base}/runs/r1/files/%2e%2e/%2e%2e/service-info`,
+        ],
         [
             "another host",
             "https://other.example.org/ga4gh/wes/v1/runs/r1/files/outputs/a",

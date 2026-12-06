@@ -82,9 +82,11 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         if (url.protocol !== "https:" || url.username || url.password)
             return false;
         if (url.origin !== this.base.origin) return false;
-        const rest = url.pathname.slice(this.base.pathname.length);
+        // without its trailing slash: "" for a service at the origin's root
+        const basePath = this.base.pathname.replace(/\/+$/, "");
+        const rest = url.pathname.slice(basePath.length);
         return (
-            url.pathname.startsWith(this.base.pathname) &&
+            url.pathname.startsWith(basePath) &&
             /^\/runs\/[^/]+\/files\/[^/]/.test(rest)
         );
     }
@@ -119,7 +121,11 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         )
             throw new Error("the service offers no download links (JSON mode)");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const body: unknown = await response.json().catch(() => null);
+        const body: unknown = await response.json().catch((err) => {
+            if (err instanceof DOMException && err.name === "AbortError")
+                throw err;
+            return null;
+        });
         const url = (body as { url?: unknown } | null)?.url;
         if (typeof url !== "string" || !URL.canParse(url))
             throw new Error("the service's answer has no https link");

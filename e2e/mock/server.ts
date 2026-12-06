@@ -552,6 +552,11 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     // the run's storage: presigned links of the run-files route, without
     // CORS (a download navigates to them)
     if (req.method === "GET" && url.pathname.startsWith(storagePrefix)) {
+        requests.push({
+            method: "GET",
+            path: url.pathname,
+            authorization: req.headers.authorization ?? null,
+        });
         res.writeHead(200, {
             "Content-Type": "text/plain",
             "Content-Disposition": "attachment",

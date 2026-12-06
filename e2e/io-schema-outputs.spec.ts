@@ -75,6 +75,13 @@ test.describe("members", () => {
         await page.getByRole("button", { name: /^Download / }).click();
         const file = await download;
         expect(new URL(file.url()).pathname).toBe(`/storage/run-files/${key}`);
+        // the storage got no token
+        expect(await wesRequests()).toContainEqual(
+            expect.objectContaining({
+                path: `/storage/run-files/${key}`,
+                authorization: null,
+            }),
+        );
         // the link came from the route, asked with the user's token
         expect(await wesRequests()).toContainEqual(
             expect.objectContaining({

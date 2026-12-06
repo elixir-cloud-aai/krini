@@ -97,6 +97,38 @@ export function provenanceFromTags(tags: unknown): SchemaProvenance | null {
     };
 }
 
+/** The I/O Schema of a run shown, if Krini can find it again (#132) */
+export type RunSchema =
+    | { state: "none" }
+    | { state: "loaded"; schema: Record<string, unknown> }
+    | { state: "uploaded" }
+    | { state: "failed"; message: string };
+
+/**
+ * Get the schema state of the run view from the run's provenance
+ * @param provenance Where the schema came from, or `null` (no tags)
+ * @param fetcher `fetch`, replaceable in tests
+ * @returns The state; never throws
+ */
+export async function runSchemaState(
+    provenance: SchemaProvenance | null,
+    fetcher: typeof fetch = fetch,
+): Promise<RunSchema> {
+    if (provenance === null) return { state: "none" };
+    try {
+        const schema = await loadRunSchema(provenance, fetcher);
+        if (schema !== null) return { state: "loaded", schema };
+        return provenance.source === "upload"
+            ? { state: "uploaded" }
+            : { state: "none" };
+    } catch (error) {
+        return {
+            state: "failed",
+            message: error instanceof Error ? error.message : String(error),
+        };
+    }
+}
+
 /**
  * Find a run's schema again
  * @param provenance Where the schema came from
