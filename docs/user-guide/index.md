@@ -124,6 +124,8 @@ of runs that didn't complete are marked as partial.
   shown as the WES service reports them, and the page says why.
 - If the schema **can't be loaded** (e.g. the tool registry is
   unreachable), the page says so and shows the outputs as reported.
+- If the tool registry has **no schema** for the tool version any more,
+  the page says so and shows the outputs as reported.
 - Runs **without these tags**, such as runs from the plain form, show
   their outputs as before.
 

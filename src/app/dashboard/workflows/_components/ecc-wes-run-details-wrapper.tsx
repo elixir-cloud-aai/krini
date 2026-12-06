@@ -41,6 +41,9 @@ function useRunSchema() {
     const loaded = useRef<string | null>(null);
     const retries = useRef(0);
     const failed = useRef<string | null>(null);
+    // the latest load: an older one that ends later is dropped, also when
+    // the source returned to the same key meanwhile
+    const generation = useRef(0);
 
     const onRunLog = useCallback((event: Event) => {
         const { runLog } = (event as CustomEvent<{ runLog?: unknown }>).detail;
@@ -55,9 +58,10 @@ function useRunSchema() {
             setRunSchema({ state: "none" });
             return;
         }
+        const mine = ++generation.current;
         runSchemaState(provenance).then((next) => {
             // a newer run log may have named another source meanwhile
-            if (loaded.current !== key) return;
+            if (generation.current !== mine || loaded.current !== key) return;
             setRunSchema(next);
             // the next run logs (refreshes) try a failed load again, a
             // few times, for errors that pass
@@ -113,9 +117,11 @@ function RunSchemaNotice({ runSchema }: { runSchema: RunSchema }) {
     const text =
         runSchema.state === "uploaded"
             ? "This run was started from an uploaded I/O Schema, which Krini can't find again: its outputs are shown as the service reports them."
-            : runSchema.state === "failed"
-              ? `The I/O Schema of this run can't be loaded (${runSchema.message}): its outputs are shown as the service reports them.`
-              : null;
+            : runSchema.state === "missing"
+              ? "The tool registry has no I/O Schema for this run's tool version (any more): its outputs are shown as the service reports them."
+              : runSchema.state === "failed"
+                ? `The I/O Schema of this run can't be loaded (${runSchema.message}): its outputs are shown as the service reports them.`
+                : null;
     if (text === null) return null;
     return (
         <output className="block text-sm text-muted-foreground">{text}</output>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { RunFilesOutputProvider } from "./run-files";
+import { RUN_FILES_TIMEOUT_MS, RunFilesOutputProvider } from "./run-files";
 
 const base = "https://wes.example.org/ga4gh/wes/v1";
 const file = `${base}/runs/r1/files/outputs/counts.tsv`;
@@ -182,17 +182,64 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
     });
 });
 
+describe("RunFilesOutputProvider deadlines", () => {
+    /** Let every request time out at once, as `AbortSignal.timeout` would */
+    function expire() {
+        return vi
+            .spyOn(AbortSignal, "timeout")
+            .mockImplementation(() =>
+                AbortSignal.abort(new DOMException("late", "TimeoutError")),
+            );
+    }
+
+    /** A fetch that fails with the abort reason of its signal */
+    const hanging = vi.fn(
+        async (_: string | URL | Request, init?: RequestInit) => {
+            throw init?.signal?.reason;
+        },
+    ) as unknown as typeof globalThis.fetch;
+
+    it("gives up on a route that doesn't answer", async () => {
+        const timeout = expire();
+        await expect(provider(hanging).getDownloadUrl(file)).rejects.toThrow(
+            "the service didn't answer in time",
+        );
+        expect(timeout).toHaveBeenCalledWith(RUN_FILES_TIMEOUT_MS);
+    });
+
+    it("gives up on a storage that doesn't answer", async () => {
+        const fetch = fetcher(json({ url: presigned }));
+        const storage = vi.fn(
+            async (url: string | URL | Request, init?: RequestInit) => {
+                if (String(url).startsWith(base)) return fetch(url, init);
+                throw init?.signal?.reason;
+            },
+        ) as unknown as typeof globalThis.fetch;
+        const signal = new AbortController().signal;
+        const timeout = vi.spyOn(AbortSignal, "timeout");
+        // the route answers in time, the storage doesn't
+        timeout.mockImplementationOnce(() => new AbortController().signal);
+        timeout.mockImplementationOnce(() =>
+            AbortSignal.abort(new DOMException("late", "TimeoutError")),
+        );
+        await expect(
+            provider(storage).fetchOutput(file, { signal }),
+        ).rejects.toThrow("the storage didn't answer in time");
+    });
+});
+
 describe("RunFilesOutputProvider.fetchOutput", () => {
     it("reads the file from its link, without credentials", async () => {
         const fetch = fetcher(json({ url: presigned }), new Response("a\tb\n"));
         const signal = new AbortController().signal;
         const response = await provider(fetch).fetchOutput(file, { signal });
         await expect(response.text()).resolves.toBe("a\tb\n");
-        expect(fetch.mock.calls[0][1].signal).toBe(signal);
-        expect(fetch.mock.calls[1]).toEqual([
-            presigned,
-            { credentials: "omit", signal },
-        ]);
+        expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+        expect(fetch.mock.calls[1][0]).toBe(presigned);
+        expect(fetch.mock.calls[1][1]).toEqual({
+            credentials: "omit",
+            signal: expect.any(AbortSignal),
+        });
     });
 
     it("explains a storage that refuses cross-origin reads", async () => {

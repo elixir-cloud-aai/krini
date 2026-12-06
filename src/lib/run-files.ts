@@ -15,6 +15,23 @@
 import type { WesOutputProvider } from "@elixir-cloud/wes/providers";
 import { getAccessToken } from "@/lib/service-providers";
 
+/** How long a request to the route or the storage may take */
+export const RUN_FILES_TIMEOUT_MS = 30_000;
+
+/**
+ * A signal that aborts after `RUN_FILES_TIMEOUT_MS` or with the caller's
+ * @param signal The caller's signal, if any
+ * @returns The combined signal
+ */
+function deadline(signal?: AbortSignal): AbortSignal {
+    const timeout = AbortSignal.timeout(RUN_FILES_TIMEOUT_MS);
+    return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+/** Whether `err` is the timeout of `deadline` */
+const timedOut = (err: unknown) =>
+    err instanceof DOMException && err.name === "TimeoutError";
+
 /** Source of the access token: an empty string if there is none */
 type TokenSource = () => Promise<string>;
 
@@ -60,11 +77,13 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         try {
             return await this.fetch(url, {
                 credentials: "omit",
-                signal: init?.signal,
+                signal: deadline(init?.signal),
             });
         } catch (err) {
             if (err instanceof DOMException && err.name === "AbortError")
                 throw err;
+            if (timedOut(err))
+                throw new Error("the storage didn't answer in time");
             throw new Error(
                 "the storage doesn't allow previews in the browser: download the file",
             );
@@ -108,11 +127,13 @@ export class RunFilesOutputProvider implements WesOutputProvider {
                 // reach, and means that the service has no JSON mode
                 redirect: "manual",
                 cache: "no-store",
-                signal,
+                signal: deadline(signal),
             });
         } catch (err) {
             if (err instanceof DOMException && err.name === "AbortError")
                 throw err;
+            if (timedOut(err))
+                throw new Error("the service didn't answer in time");
             throw new Error("the service can't be reached");
         }
         if (

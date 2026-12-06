@@ -102,6 +102,7 @@ export type RunSchema =
     | { state: "none" }
     | { state: "loaded"; schema: Record<string, unknown> }
     | { state: "uploaded" }
+    | { state: "missing" }
     | { state: "failed"; message: string };
 
 /**
@@ -118,9 +119,10 @@ export async function runSchemaState(
     try {
         const schema = await loadRunSchema(provenance, fetcher);
         if (schema !== null) return { state: "loaded", schema };
+        // uploaded: not kept anywhere; else the tool version has none (now)
         return provenance.source === "upload"
             ? { state: "uploaded" }
-            : { state: "none" };
+            : { state: "missing" };
     } catch (error) {
         return {
             state: "failed",

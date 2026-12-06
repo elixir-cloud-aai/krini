@@ -120,10 +120,10 @@ describe("runSchemaState", () => {
         ).resolves.toEqual({ state: "uploaded" });
     });
 
-    it("has none when the tool version has no schema", async () => {
+    it("says that the tool version has no schema (any more)", async () => {
         await expect(
             runSchemaState(fromTrs, fetcher(json({ schema: null }))),
-        ).resolves.toEqual({ state: "none" });
+        ).resolves.toEqual({ state: "missing" });
     });
 
     it("reports why the schema can't be loaded", async () => {
