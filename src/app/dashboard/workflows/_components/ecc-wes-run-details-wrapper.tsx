@@ -28,6 +28,9 @@ const ECCClientGa4ghWesRun = dynamic(
     },
 );
 
+/** How often a failed schema load is tried again (on run-log refreshes) */
+const SCHEMA_RETRIES = 2;
+
 /**
  * Find the I/O Schema of the run shown, from the tags of its run request
  * @returns The schema state and the handler of `ecc-run-log-changed`
@@ -36,6 +39,8 @@ function useRunSchema() {
     const [runSchema, setRunSchema] = useState<RunSchema>({ state: "none" });
     // the run log is reported again on every refresh: load once per source
     const loaded = useRef<string | null>(null);
+    const retries = useRef(0);
+    const failed = useRef<string | null>(null);
 
     const onRunLog = useCallback((event: Event) => {
         const { runLog } = (event as CustomEvent<{ runLog?: unknown }>).detail;
@@ -44,6 +49,7 @@ function useRunSchema() {
         const provenance = provenanceFromTags(request?.tags);
         const key = JSON.stringify(provenance);
         if (key === loaded.current) return;
+        if (key !== failed.current) retries.current = 0;
         loaded.current = key;
         if (provenance === null) {
             setRunSchema({ state: "none" });
@@ -53,8 +59,13 @@ function useRunSchema() {
             // a newer run log may have named another source meanwhile
             if (loaded.current !== key) return;
             setRunSchema(next);
-            // the next run log (refresh) tries a failed load again
-            if (next.state === "failed") loaded.current = null;
+            // the next run logs (refreshes) try a failed load again, a
+            // few times, for errors that pass
+            if (next.state === "failed" && retries.current < SCHEMA_RETRIES) {
+                retries.current += 1;
+                failed.current = key;
+                loaded.current = null;
+            }
         });
     }, []);
 

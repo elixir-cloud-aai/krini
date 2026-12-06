@@ -66,16 +66,25 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
 
     it("asks a service at the origin's root", async () => {
         const root = "https://wes.example.org";
-        const fetch = fetcher(json({ url: presigned }));
-        const answer = vi.fn(async () => json({ url: presigned }));
+        // every request gets the link: the route is at the origin's root
+        const fetch = vi.fn(
+            async (_: string | URL | Request, _init?: RequestInit) =>
+                json({ url: presigned }),
+        ) as unknown as typeof globalThis.fetch & ReturnType<typeof vi.fn>;
         await expect(
             new RunFilesOutputProvider(
                 `${root}/`,
-                async () => "",
-                answer as unknown as typeof globalThis.fetch,
+                async () => "tok",
+                fetch,
             ).getDownloadUrl(`${root}/runs/r1/files/outputs/a.txt`),
         ).resolves.toBe(presigned);
-        expect(fetch).not.toHaveBeenCalled();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(fetch.mock.calls[0][0]).toBe(
+            `${root}/runs/r1/files/outputs/a.txt`,
+        );
+        expect(
+            new Headers(fetch.mock.calls[0][1].headers).get("Authorization"),
+        ).toBe("Bearer tok");
     });
 
     it("passes an abort while reading the answer on", async () => {
