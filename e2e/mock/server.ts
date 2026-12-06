@@ -468,9 +468,13 @@ async function handleTes(
     return send(res, 404, { msg: "not found", status_code: 404 }, cors);
 }
 
-/** The tool version of the tool registry: the word count example of the
- * GA4GH I/O Schema, with its schema as a file of type `OTHER` */
-const trsVersion = "/tools/io-schema-word-count/versions/1.0.0";
+/** The tool versions of the tool registry: the word count example of the
+ * GA4GH I/O Schema, with its schema as a file of type `OTHER`; version
+ * 2.0.0 also names WDL, so the user must choose a workflow type */
+const trsVersions: Record<string, string[]> = {
+    "/tools/io-schema-word-count/versions/1.0.0": ["CWL"],
+    "/tools/io-schema-word-count/versions/2.0.0": ["CWL", "WDL"],
+};
 
 /** The tool registry: read by the app's server, without a token */
 function handleTrs(
@@ -481,15 +485,20 @@ function handleTrs(
 ) {
     if (req.method !== "GET")
         return send(res, 405, { msg: "not allowed" }, cors);
+    const trsVersion = Object.keys(trsVersions).find(
+        (val) => path === val || path.startsWith(`${val}/`),
+    );
+    if (trsVersion === undefined)
+        return send(res, 404, { title: "Not found", status: 404 }, cors);
     if (path === trsVersion)
         return send(
             res,
             200,
             {
-                id: "1.0.0",
+                id: trsVersion.split("/").at(-1),
                 url: `${trsUrl}${trsVersion}`,
-                descriptor_type: ["CWL"],
-                descriptor_type_version: { CWL: ["v1.2"] },
+                descriptor_type: trsVersions[trsVersion],
+                descriptor_type_version: { CWL: ["v1.2"], WDL: ["1.1"] },
             },
             cors,
         );

@@ -30,6 +30,9 @@ export type SchemaRunRequest = {
     /** Tool and version; empty: those that the schema names */
     toolId: string;
     versionId: string;
+    /** Workflow type (TRS descriptor type); empty: the schema's, else the
+     * tool version's only one */
+    descriptorType?: string;
     source: SchemaSource;
 };
 
@@ -106,7 +109,9 @@ export async function loadSchemaRun(
         tool: toolId,
         version: versionId,
     });
-    if (named.descriptorType) params.set("type", named.descriptorType);
+    const descriptorType =
+        request.descriptorType?.trim() || named.descriptorType;
+    if (descriptorType) params.set("type", descriptorType);
     // the tool registry's schema isn't needed (nor read) then
     if (ownSchema !== null) params.set("schema", "0");
     let response: Response;

@@ -425,7 +425,8 @@ krini:
 ```
 
 Egress isn't restricted: Krini's server connects to the Cloud Registry, the
-login providers and the WES services.
+login providers, the WES services and the tool registries (TRS) of the
+service registry.
 
 ### Pods
 

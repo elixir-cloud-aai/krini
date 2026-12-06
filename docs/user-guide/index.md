@@ -62,8 +62,8 @@ selected service runs. Your deployment may offer its own examples, or none.
 
 !!! warning "Proposal"
     This feature is a proposal (krini#47). It builds on unreleased Cloud
-    Components (cloud-components#613 and #614) and may change before it
-    is released.
+    Components (their I/O Schema integration branch) and may change before
+    it is released.
 
 A [GA4GH I/O Schema](https://ga4gh-io-schema.readthedocs.io/) describes
 the inputs and outputs of a workflow. With one, you don't need to know the
@@ -75,7 +75,10 @@ inputs, checks your values as you type, and builds the run request.
    GA4GH TRS services of the service registry) and enter the tool ID and
    version ID of the workflow; **Use the demo workflow**, if your
    deployment offers it, enters those of the demo of the I/O Schema (see
-   [I/O Schema demo](workflow-examples.md#io-schema-demo)).
+   [I/O Schema demo](workflow-examples.md#io-schema-demo)). If the tool
+   version has several workflow types (e.g. CWL and WDL), choose one
+   under **Workflow type**; otherwise Krini takes the type that the
+   schema names, or the tool version's only one.
 3. Choose where the schema comes from: **From the tool registry** (a file
    of type `IO_SCHEMA`, or `ga4gh-io.schema.json` of type `OTHER` next to
    the workflow), **Upload** (a JSON file of at most 1 MiB) or **URL** (an

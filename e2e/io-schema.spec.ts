@@ -128,6 +128,29 @@ test.describe("members", () => {
         ).toHaveText("The schema is larger than 1 MiB.");
     });
 
+    test("choose the workflow type of a tool version with several", async ({
+        page,
+    }) => {
+        await page
+            .getByRole("textbox", { name: "Tool ID" })
+            .fill("io-schema-word-count");
+        await page.getByRole("textbox", { name: "Version ID" }).fill("2.0.0");
+        await page.getByRole("button", { name: "Load workflow" }).click();
+        await expect(
+            page.getByRole("alert").filter({ hasText: /type/ }),
+        ).toHaveText(
+            "The tool version has several workflow types: choose one.",
+        );
+
+        await page
+            .getByRole("combobox", { name: "Workflow type" })
+            .selectOption("CWL");
+        await page.getByRole("button", { name: "Load workflow" }).click();
+        await expect(
+            page.getByRole("textbox", { name: /Text file/ }),
+        ).toBeVisible();
+    });
+
     test("see why a tool version can't be loaded", async ({ page }) => {
         await page.getByRole("textbox", { name: "Tool ID" }).fill("missing");
         await page.getByRole("textbox", { name: "Version ID" }).fill("1.0.0");
