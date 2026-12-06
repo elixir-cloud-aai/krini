@@ -106,7 +106,17 @@ async function schemaText(source: SchemaSource, fetcher: Fetch) {
         throw new SchemaSourceError(
             `Unable to fetch the schema (HTTP ${response.status}).`,
         );
-    return limitedText(response);
+    try {
+        return await limitedText(response);
+    } catch (err) {
+        if (err instanceof SchemaSourceError) throw err;
+        // the timeout covers the body too
+        if (err instanceof DOMException && err.name === "TimeoutError")
+            throw new SchemaSourceError(
+                "The schema URL didn't answer in time.",
+            );
+        throw new SchemaSourceError("Unable to read the schema.");
+    }
 }
 
 /**

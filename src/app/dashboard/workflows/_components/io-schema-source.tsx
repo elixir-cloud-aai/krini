@@ -56,6 +56,13 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
     const [listing, setListing] = useState(0);
     // the latest load: an older one that ends later is ignored
     const loads = useRef(0);
+    // a load that ends after the panel is gone applies nothing
+    useEffect(
+        () => () => {
+            loads.current += 1;
+        },
+        [],
+    );
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: a new value of listing retries the list
     useEffect(() => {
@@ -261,9 +268,12 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                     type="file"
                     accept="application/json,.json"
                     aria-label="Schema file"
-                    onChange={(e) =>
-                        change(() => setFile(e.target.files?.[0] ?? null), true)
-                    }
+                    onChange={(e) => {
+                        const next = e.target.files?.[0] ?? null;
+                        // a cancelled picker leaves the selection as it is
+                        if (next !== null && next !== file)
+                            change(() => setFile(next), true);
+                    }}
                 />
             )}
             {kind === "url" && (
