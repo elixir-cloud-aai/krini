@@ -52,6 +52,37 @@ describe("loadSchemaRun", () => {
         );
     });
 
+    it("sends the workflow type that the user chose", async () => {
+        const fetch = fetcher(json(result()));
+        await loadSchemaRun(
+            { ...request({ kind: "trs" }), descriptorType: " CWL " },
+            fetch,
+        );
+        expect(fetch).toHaveBeenCalledWith(
+            `/api/workflows/trs-tool-version?${new URLSearchParams({
+                trs: trsUrl,
+                tool: "demo",
+                version: "1.0.0",
+                type: "CWL",
+            })}`,
+        );
+    });
+
+    it("prefers the chosen workflow type over the schema's", async () => {
+        const uploaded = {
+            "x-ga4gh-workflow": { descriptor_type: "WDL" },
+        };
+        const fetch = fetcher(json(result(null)));
+        await loadSchemaRun(
+            {
+                ...request({ kind: "upload", text: JSON.stringify(uploaded) }),
+                descriptorType: "CWL",
+            },
+            fetch,
+        );
+        expect(String(fetch.mock.calls[0][0])).toContain("type=CWL");
+    });
+
     it("prefers an uploaded schema and takes tool, version and type from it", async () => {
         const uploaded = {
             title: "uploaded",

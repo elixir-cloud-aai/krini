@@ -24,6 +24,9 @@ type Props = {
 
 type SourceKind = SchemaSource["kind"];
 
+/** Workflow types of the TRS spec; empty: the tool version's only one */
+const DESCRIPTOR_TYPES = ["CWL", "WDL", "NFL", "SMK", "GALAXY"];
+
 const SOURCES: { kind: SourceKind; label: string }[] = [
     { kind: "trs", label: "From the tool registry" },
     { kind: "upload", label: "Upload" },
@@ -42,6 +45,7 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
     const [trsUrl, setTrsUrl] = useState("");
     const [toolId, setToolId] = useState("");
     const [versionId, setVersionId] = useState("");
+    const [descriptorType, setDescriptorType] = useState("");
     const [kind, setKind] = useState<SourceKind>("trs");
     const [file, setFile] = useState<File | null>(null);
     const [url, setUrl] = useState("");
@@ -80,7 +84,15 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
             } else {
                 source = { kind };
             }
-            onLoad(await loadSchemaRun({ trsUrl, toolId, versionId, source }));
+            onLoad(
+                await loadSchemaRun({
+                    trsUrl,
+                    toolId,
+                    versionId,
+                    descriptorType,
+                    source,
+                }),
+            );
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         } finally {
@@ -161,6 +173,27 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                         placeholder={kind === "trs" ? "" : "as in the schema"}
                     />
                 </div>
+            </div>
+            <div className="space-y-1 md:w-1/3">
+                <label
+                    htmlFor={`${id}-type`}
+                    className="block text-xs text-muted-foreground"
+                >
+                    Workflow type
+                </label>
+                <select
+                    id={`${id}-type`}
+                    className="h-9 w-full rounded-md border bg-background px-2"
+                    value={descriptorType}
+                    onChange={(e) => setDescriptorType(e.target.value)}
+                >
+                    <option value="">The tool version's only one</option>
+                    {DESCRIPTOR_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                            {type}
+                        </option>
+                    ))}
+                </select>
             </div>
             <fieldset className="flex flex-wrap items-center gap-3">
                 <legend className="sr-only">I/O Schema</legend>
