@@ -29,6 +29,17 @@ Install the packages:
 bun i
 ```
 
+!!! note "Unreleased Cloud Components (I/O Schema)"
+    For workflows from I/O Schemas (krini#47), `@elixir-cloud/wes` and
+    `@elixir-cloud/design` come from tarballs in `vendor/cloud-components/`
+    (a `file:` dependency and an `overrides` entry in `package.json`),
+    built from the cloud-components integration branch `feat/io-schema` at
+    the commit in their file names, as those versions aren't released yet. The
+    `Dockerfile` copies `vendor/` before installing. Once the components
+    are released, set both packages to the released version, remove the
+    `overrides` entry, `vendor/` and its line in the `Dockerfile`, and run
+    `bun i`.
+
 Configure the app (see [Environment variables](#environment-variables)),
 then start the development server:
 

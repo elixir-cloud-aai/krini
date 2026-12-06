@@ -214,6 +214,36 @@ values yet: Krini sets their internal state (see
 take it any more, "Use an example" shows an error instead of filling the
 form, and Krini's end-to-end tests fail.
 
+## Tool registries (proposal)
+
+!!! warning "Proposal"
+    Workflows from I/O Schemas are a proposal (krini#47) on unreleased
+    Cloud Components; this section may change before they are released.
+
+For workflows with a GA4GH I/O Schema (see
+[Workflows from I/O Schemas](../user-guide/index.md#workflows-from-io-schemas)),
+Krini uses the tool registries (GA4GH TRS services and gateways, types
+`trs` and `trs-gateway`) of the
+service registry. There is nothing to set; what to know:
+
+- **Registration**: register a tool registry in the service registry to
+  offer its workflows. Without one, the panel **Workflow from a tool
+  registry** isn't shown and the workflow form works as before.
+- **Outbound requests**: Krini's server reads tool versions and their
+  schemas from the registered tool registries (`https` only, no
+  redirects, 10 s timeout, 2 MiB per answer), as tool registries need not
+  allow cross-origin requests: allow that egress where a network policy
+  restricts it.
+- **Schemas by URL**: a schema by URL is fetched by the user's browser,
+  from any `https` origin (Krini's Content Security Policy allows `https:`
+  in `connect-src`, see
+  [Security headers](deployment.md#security-headers)); a stricter policy
+  in front of Krini must allow it, or users upload the schema instead.
+- **Demo**: **Use the demo workflow** is offered only with the built-in
+  workflow examples (`WORKFLOW_EXAMPLES` unset, blank or unreadable), as it names a tool in
+  the tool registry of ELIXIR On-Cloud (see
+  [Examples](#examples)).
+
 ## Env files
 
 `.env.example` is the only env file in the repository; Git and the Docker

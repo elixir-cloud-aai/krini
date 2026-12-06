@@ -8,8 +8,11 @@ FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb472
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Install dependencies
+# Install dependencies. TEMPORARY (I/O Schema proposal, krini#47): the
+# Cloud Components come from the tarballs in `vendor/` until they are
+# released; remove the `vendor` line with them
 COPY package.json bun.lock ./
+COPY vendor ./vendor
 RUN bun install --frozen-lockfile
 
 # No settings: all are read when the server starts (see

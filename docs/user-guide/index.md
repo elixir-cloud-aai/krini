@@ -34,7 +34,9 @@ Your name in the sidebar opens a menu with your e-mail address and
   tasks the list shows depends on the service: a gateway such as proTES
   shows only your own tasks.
 - **Workflows**: choose a WES service, then submit a workflow run (workflow
-  URL, type and version, parameters) and follow your runs.
+  URL, type and version, parameters) and follow your runs. For a workflow
+  with a GA4GH I/O Schema, Krini generates the form for you (see
+  [Workflows from I/O Schemas](#workflows-from-io-schemas)).
 - **Federated learning**: a federated learning run is a workflow run on a
   WES service that runs federated learning jobs, such as the NVFlare hub
   of [nvflare-wes-testbed](https://github.com/elixir-cloud-aai/nvflare-wes-testbed)
@@ -55,6 +57,57 @@ no inputs, which you can submit as it is or change first. The workflow form
 offers only the examples of the workflow languages and versions that the
 selected service runs. Your deployment may offer its own examples, or none.
 [Examples](workflow-examples.md) describes the built-in ones.
+
+## Workflows from I/O Schemas
+
+!!! warning "Proposal"
+    This feature is a proposal (krini#47). It builds on unreleased Cloud
+    Components (their I/O Schema integration branch) and may change before
+    it is released.
+
+A [GA4GH I/O Schema](https://ga4gh-io-schema.readthedocs.io/) describes
+the inputs and outputs of a workflow. With one, you don't need to know the
+workflow's type, version or parameter names: Krini shows a form for the
+inputs, checks your values as you type, and builds the run request.
+
+1. Choose a WES service.
+2. Under **Workflow from a tool registry**, choose a tool registry (the
+   GA4GH TRS services and gateways of the service registry) and enter the tool ID and
+   version ID of the workflow; **Use the demo workflow**, if your
+   deployment offers it, enters those of the demo of the I/O Schema (see
+   [I/O Schema demo](workflow-examples.md#io-schema-demo)). If the tool
+   version has several workflow types (e.g. CWL and WDL), choose one
+   under **Workflow type**; otherwise Krini takes the type that the
+   schema names, or the tool version's only one.
+3. Choose where the schema comes from: **From the tool registry** (a file
+   of type `IO_SCHEMA`, or `ga4gh-io.schema.json` of type `OTHER` next to
+   the workflow), **Upload** (a JSON file of at most 1 MiB) or **URL** (an
+   `https` URL that allows cross-origin requests, fetched by your browser
+   without credentials, which must answer within 15 seconds). An uploaded schema or one by URL can name the
+   tool and version itself (`trs_tool_id`, `trs_version_id` of
+   `x-ga4gh-workflow`); leave the fields empty to use them.
+4. **Load workflow**. The form below then shows the workflow's inputs and
+   the workflow that will run (type, version and URL), and says if the
+   WES service doesn't run that type or version. Fill in the inputs and
+   **Submit Run**; values that the schema or the service don't allow (e.g.
+   a file URL with a scheme that the service can't fetch) are shown at
+   their input. If you change the registry, tool, version, type or schema
+   source afterwards, the form goes back to the plain form until you load
+   the new selection, so it never runs another workflow than the panel
+   names.
+
+If the tool registries can't be listed, the panel says so and offers
+**Try again**; if the service registry lists none, the panel isn't shown.
+
+The workflow runs from the tool registry: its URL is the plain primary
+descriptor in TRS. Conquest runs workflows from GitHub repositories only;
+for services whose service info names them `Conquest`, Krini takes the
+repository, the commit and the main file from the descriptor's source URL
+in TRS, so only workflows with a GitHub source at a full commit run there.
+File inputs may use the URI schemes that the service lists in its service
+info (`supported_filesystem_protocols`). **Use the plain form** goes back
+to the form without a schema; without a schema, Krini always uses that
+form.
 
 ## Privacy
 
