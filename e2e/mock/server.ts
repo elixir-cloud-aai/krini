@@ -589,15 +589,19 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         })
             .formData()
             .catch(() => null);
-        const fields = Object.fromEntries(
+        const fields: Record<string, string> = Object.fromEntries(
             [
                 "workflow_url",
                 "workflow_type",
                 "workflow_type_version",
                 "workflow_params",
-                "tags",
             ].map((name) => [name, String(form?.get(name) ?? "")]),
         );
+        // tags only when the request has them, as other tests compare
+        // the fields exactly
+        const sentTags = form?.get("tags");
+        if (sentTags !== null && sentTags !== undefined)
+            fields.tags = String(sentTags);
         requests[requests.length - 1].fields = fields;
         const versions =
             serviceInfo.workflow_type_versions[
