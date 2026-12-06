@@ -1,8 +1,15 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
+import { RunFilesOutputProvider } from "@/lib/run-files";
+import {
+    provenanceFromTags,
+    type RunSchema,
+    runSchemaState,
+} from "@/lib/run-schema";
+import type { TokenWesProvider } from "@/lib/service-providers";
 import { useWESStore } from "@/stores/wes";
 import { WESServerList } from "./wes-server-list";
 
@@ -21,12 +28,115 @@ const ECCClientGa4ghWesRun = dynamic(
     },
 );
 
+/** How often a failed schema load is tried again (on run-log refreshes) */
+const SCHEMA_RETRIES = 2;
+
+/**
+ * Find the I/O Schema of the run shown, from the tags of its run request
+ * @returns The schema state and the handler of `ecc-run-log-changed`
+ */
+function useRunSchema() {
+    const [runSchema, setRunSchema] = useState<RunSchema>({ state: "none" });
+    // the run log is reported again on every refresh: load once per source
+    const loaded = useRef<string | null>(null);
+    const retries = useRef(0);
+    const failed = useRef<string | null>(null);
+    // the latest load: an older one that ends later is dropped, also when
+    // the source returned to the same key meanwhile
+    const generation = useRef(0);
+
+    const onRunLog = useCallback((event: Event) => {
+        const { runLog } = (event as CustomEvent<{ runLog?: unknown }>).detail;
+        const request = (runLog as { request?: { tags?: unknown } } | null)
+            ?.request;
+        const provenance = provenanceFromTags(request?.tags);
+        const key = JSON.stringify(provenance);
+        if (key === loaded.current) return;
+        if (key !== failed.current) retries.current = 0;
+        loaded.current = key;
+        if (provenance === null) {
+            setRunSchema({ state: "none" });
+            return;
+        }
+        const mine = ++generation.current;
+        runSchemaState(provenance).then((next) => {
+            // a newer run log may have named another source meanwhile
+            if (generation.current !== mine || loaded.current !== key) return;
+            setRunSchema(next);
+            // the next run logs (refreshes) try a failed load again, a
+            // few times, for errors that pass
+            if (next.state === "failed" && retries.current < SCHEMA_RETRIES) {
+                retries.current += 1;
+                failed.current = key;
+                loaded.current = null;
+            }
+        });
+    }, []);
+
+    return { runSchema, onRunLog };
+}
+
+/**
+ * One run of one service, with the schema state of that run: keyed by
+ * both, so another run starts without the previous run's schema
+ * @param props.provider The service's WES provider
+ * @param props.runId ID of the run
+ * @param props.outputProvider Fetches its output files
+ */
+function RunView({
+    provider,
+    runId,
+    outputProvider,
+}: {
+    provider: TokenWesProvider;
+    runId: string;
+    outputProvider?: RunFilesOutputProvider;
+}) {
+    const { runSchema, onRunLog } = useRunSchema();
+    return (
+        <>
+            <RunSchemaNotice runSchema={runSchema} />
+            <ECCClientGa4ghWesRun
+                provider={provider}
+                runId={runId}
+                onEccRunLogChanged={onRunLog}
+                outputProvider={outputProvider}
+                ioSchema={
+                    runSchema.state === "loaded" ? runSchema.schema : undefined
+                }
+            />
+        </>
+    );
+}
+
+/**
+ * Says why the outputs are shown without the hints of the run's schema
+ * @param props.runSchema The schema state
+ */
+function RunSchemaNotice({ runSchema }: { runSchema: RunSchema }) {
+    const text =
+        runSchema.state === "uploaded"
+            ? "This run was started from an uploaded I/O Schema, which Krini can't find again: its outputs are shown as the service reports them."
+            : runSchema.state === "missing"
+              ? "The tool registry has no I/O Schema for this run's tool version (any more): its outputs are shown as the service reports them."
+              : runSchema.state === "failed"
+                ? `The I/O Schema of this run can't be loaded (${runSchema.message}): its outputs are shown as the service reports them.`
+                : null;
+    if (text === null) return null;
+    return (
+        <output className="block text-sm text-muted-foreground">{text}</output>
+    );
+}
+
 /**
  * Details of a workflow run: its state, logs and outputs
  *
  * The run belongs to the service of the link (`serviceId`, the registry
  * ID), which is selected from the registry list. Without a service in the
  * link, the current selection is used, with a selector to change it.
+ * Output files that the service names by its run-files route
+ * (`runs/{run_id}/files/{key}`) can be downloaded and previewed
+ * (`RunFilesOutputProvider`); other outputs are shown with their URIs.
  * @param props.runId ID of the workflow run
  * @param props.serviceId Registry ID of the run's service, if known
  */
@@ -42,6 +152,13 @@ export function ECCClientGa4ghWesRunClient({
     const selectedServer = useWESStore((state) => state.selectedServer);
     const setSelectedServer = useWESStore((state) => state.setSelectedServer);
     const { wesProvider } = useWESProvider();
+    const outputProvider = useMemo(
+        () =>
+            selectedServer
+                ? new RunFilesOutputProvider(selectedServer)
+                : undefined,
+        [selectedServer],
+    );
 
     // only services of the (https-only) registry list can be selected
     const linked = serviceId
@@ -87,10 +204,11 @@ export function ECCClientGa4ghWesRunClient({
                     WES instance: {name}
                 </p>
             ) : null}
-            <ECCClientGa4ghWesRun
+            <RunView
                 key={`${selectedServer} ${runId}`}
                 provider={wesProvider}
                 runId={runId}
+                outputProvider={outputProvider}
             />
         </div>
     );

@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ExampleButtons } from "@/components/shared/example-buttons";
 import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
@@ -11,6 +11,7 @@ import {
     engineProfileFor,
     type IoSchemaDemo,
 } from "@/lib/io-schema";
+import { provenanceTags, withRunTags } from "@/lib/run-schema";
 import type { SchemaRun } from "@/lib/schema-run";
 import { useWESStore } from "@/stores/wes";
 import { IoSchemaSource } from "./io-schema-source";
@@ -48,6 +49,18 @@ export function ECCClientGa4ghWesCreateRunsClient({
     // schema mode: the I/O Schema and the TRS tool version to run (#47)
     const [schemaRun, setSchemaRun] = useState<SchemaRun | null>(null);
     const [schemaKey, setSchemaKey] = useState(0);
+    // runs from a schema record where it came from, so that the run view
+    // can find it again (#132)
+    const schemaProvider = useMemo(
+        () =>
+            wesProvider === null || schemaRun === null
+                ? null
+                : withRunTags(
+                      wesProvider,
+                      provenanceTags(schemaRun.provenance),
+                  ),
+        [wesProvider, schemaRun],
+    );
 
     if (
         selectedServer === null ||
@@ -105,7 +118,7 @@ export function ECCClientGa4ghWesCreateRunsClient({
                 ) : (
                     <ECCClientGa4ghWesCreateRuns
                         key={`schema-${schemaKey}`}
-                        provider={wesProvider}
+                        provider={schemaProvider ?? wesProvider}
                         ioSchema={schemaRun.schema}
                         trsToolVersion={schemaRun.trsToolVersion}
                         engineProfile={

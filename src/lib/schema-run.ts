@@ -16,6 +16,7 @@ import {
     schemaUrl,
     schemaWorkflow,
 } from "@/lib/io-schema";
+import type { SchemaProvenance } from "@/lib/run-schema";
 import type { TrsToolVersionResult } from "@/lib/trs";
 
 /** Where the schema comes from */
@@ -39,6 +40,8 @@ export type SchemaRunRequest = {
 /** The schema and the tool version, for `ecc-client-ga4gh-wes-run-create` */
 export type SchemaRun = TrsToolVersionResult & {
     schema: Record<string, unknown>;
+    /** Where the schema came from, recorded in the run's tags */
+    provenance: SchemaProvenance;
 };
 
 type Fetch = typeof fetch;
@@ -80,10 +83,19 @@ async function limitedText(response: Response): Promise<string> {
     return new TextDecoder().decode(bytes);
 }
 
-async function schemaText(source: SchemaSource, fetcher: Fetch) {
-    if (source.kind === "upload") return source.text;
-    if (source.kind === "trs") return null;
-    const url = schemaUrl(source.url);
+/**
+ * Fetch a schema by its URL, from the browser and without credentials
+ * @param value URL of the schema
+ * @param fetcher `fetch`, replaceable in tests
+ * @returns The text of the schema
+ * @throws SchemaSourceError If the URL isn't an HTTPS URL or the schema
+ * can't be fetched
+ */
+export async function fetchSchemaText(
+    value: string,
+    fetcher: Fetch = fetch,
+): Promise<string> {
+    const url = schemaUrl(value);
     if (url === null)
         throw new SchemaSourceError("The schema URL must be an HTTPS URL.");
     let response: Response;
@@ -117,6 +129,12 @@ async function schemaText(source: SchemaSource, fetcher: Fetch) {
             );
         throw new SchemaSourceError("Unable to read the schema.");
     }
+}
+
+async function schemaText(source: SchemaSource, fetcher: Fetch) {
+    if (source.kind === "upload") return source.text;
+    if (source.kind === "trs") return null;
+    return fetchSchemaText(source.url, fetcher);
 }
 
 /**
@@ -170,5 +188,14 @@ export async function loadSchemaRun(
         throw new SchemaSourceError(
             "The tool version has no I/O Schema: upload it, give its URL or use the plain form.",
         );
-    return { ...result, schema };
+    const { source } = request;
+    const provenance: SchemaProvenance = {
+        source: source.kind,
+        trsUrl: result.trsToolVersion.trsUrl,
+        toolId: result.trsToolVersion.toolId,
+        versionId: result.trsToolVersion.versionId,
+        descriptorType: result.descriptorType,
+        ...(source.kind === "url" ? { url: source.url.trim() } : {}),
+    };
+    return { ...result, schema, provenance };
 }

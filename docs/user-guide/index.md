@@ -109,6 +109,43 @@ info (`supported_filesystem_protocols`). **Use the plain form** goes back
 to the form without a schema; without a schema, Krini always uses that
 form.
 
+### Outputs of runs from I/O Schemas
+
+A run that Krini starts from an I/O Schema records where the schema came
+from in the run's tags: `io_schema.source` (`trs`, `url` or `upload`),
+`io_schema.trs_url`, `io_schema.tool_id`, `io_schema.version_id`,
+`io_schema.descriptor_type` and, for a schema by URL, `io_schema.url`.
+When you open the run's details, Krini finds the schema again from these
+tags, from the tool registry or the URL, and the **Outputs** tab shows
+each output by its title and description, in the schema's order. Outputs
+of runs that didn't complete are marked as partial.
+
+- An **uploaded schema** can't be found again: the run's outputs are
+  shown as the WES service reports them, and the page says why.
+- If the schema **can't be loaded** (e.g. the tool registry is
+  unreachable), the page says so and shows the outputs as reported.
+- If the tool registry has **no schema** for the tool version any more,
+  the page says so and shows the outputs as reported.
+- Runs **without these tags**, such as runs from the plain form, show
+  their outputs as before.
+
+The tags only help Krini find the schema; they aren't checked, and you
+can change them on runs you start yourself.
+
+Output files can be downloaded when the WES service names them by a
+run-files route of its own API, `runs/{run_id}/files/{key}` below its
+base URL (Conquest does). Krini asks that route, with your token and
+`Accept: application/json`, for a short-lived link to the file in the
+storage (an answer `{"url": ..., "expires_at": ...}`), and your browser
+downloads the file from that link. Previews of tables and reports read
+the file from the same link, so they work only if the storage allows
+cross-origin reads; otherwise the page asks you to download the file.
+The service and the storage each have 30 seconds to start answering
+(reading a large file for a preview may take longer). Outputs named in
+any other way (e.g. `s3://` URIs) are shown with their titles,
+descriptions and URIs only, and a service whose route answers only with
+a redirect gets the message that it offers no download links.
+
 ## Privacy
 
 The privacy notice at `/privacy`, linked from the login page and the

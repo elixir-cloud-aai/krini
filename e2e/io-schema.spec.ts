@@ -67,6 +67,14 @@ test.describe("members", () => {
             text: { class: "File", location: text },
             unit: "words",
         });
+        // where the schema came from, for the run view (#132)
+        expect(JSON.parse(submission.fields?.tags ?? "")).toEqual({
+            "io_schema.source": "trs",
+            "io_schema.trs_url": trsUrl,
+            "io_schema.tool_id": "io-schema-word-count",
+            "io_schema.version_id": "1.0.0",
+            "io_schema.descriptor_type": "CWL",
+        });
 
         // back to the plain form
         await page.getByRole("button", { name: "Use the plain form" }).click();
