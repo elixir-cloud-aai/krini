@@ -14,6 +14,7 @@ import {
     conquestEngineProfile,
     type EngineProfile,
 } from "@elixir-cloud/wes/utils";
+import { DEFAULT_WORKFLOW_EXAMPLES, workflowExamples } from "@/lib/examples";
 
 /** Largest schema that Krini accepts, in bytes of UTF-8 */
 export const MAX_SCHEMA_BYTES = 1024 * 1024;
@@ -165,5 +166,9 @@ export type IoSchemaDemo = {
 export function ioSchemaDemo(
     env: Record<string, string | undefined> = process.env,
 ): IoSchemaDemo | null {
-    return env.WORKFLOW_EXAMPLES === undefined ? { ...IO_SCHEMA_DEMO } : null;
+    // the same rule as the examples: unset, blank or unreadable settings
+    // give the built-in ones
+    return workflowExamples(env).examples === DEFAULT_WORKFLOW_EXAMPLES
+        ? { ...IO_SCHEMA_DEMO }
+        : null;
 }

@@ -151,6 +151,28 @@ test.describe("members", () => {
         ).toBeVisible();
     });
 
+    test("editing the selection drops the loaded form", async ({ page }) => {
+        await page
+            .getByRole("textbox", { name: "Tool ID" })
+            .fill("io-schema-word-count");
+        await page.getByRole("textbox", { name: "Version ID" }).fill("1.0.0");
+        await page.getByRole("button", { name: "Load workflow" }).click();
+        await expect(
+            page.getByRole("textbox", { name: /Text file/ }),
+        ).toBeVisible();
+
+        // the form of the old tool version must not run for the new one
+        await page.getByRole("textbox", { name: "Version ID" }).fill("2.0.0");
+        await expect(
+            page.getByRole("textbox", { name: /Text file/ }),
+        ).toHaveCount(0);
+        await expect(
+            page.getByRole("textbox", {
+                name: "https://example.com/workflow.cwl",
+            }),
+        ).toBeVisible();
+    });
+
     test("see why a tool version can't be loaded", async ({ page }) => {
         await page.getByRole("textbox", { name: "Tool ID" }).fill("missing");
         await page.getByRole("textbox", { name: "Version ID" }).fill("1.0.0");

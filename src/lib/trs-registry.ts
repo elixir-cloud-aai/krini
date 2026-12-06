@@ -14,7 +14,8 @@ export type TrsServer = { id: string; name: string; url: string };
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 /**
- * List the TRS services of the service registry over an allowed URL
+ * List the TRS services and gateways of the service registry over an
+ * allowed URL
  * (`allowedServiceUrl`)
  * @returns The services, in registry order
  * @throws RegistryError If the service registry can't be read
@@ -24,7 +25,8 @@ export async function trsServers(): Promise<TrsServer[]> {
     return services
         .filter(
             (service: RegistryService | null) =>
-                service?.type?.artifact === "trs",
+                service?.type?.artifact === "trs" ||
+                service?.type?.artifact === "trs-gateway",
         )
         .map((service) => ({
             id: text(service.id),

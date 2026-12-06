@@ -222,7 +222,8 @@ form, and Krini's end-to-end tests fail.
 
 For workflows with a GA4GH I/O Schema (see
 [Workflows from I/O Schemas](../user-guide/index.md#workflows-from-io-schemas)),
-Krini uses the tool registries (GA4GH TRS services, type `trs`) of the
+Krini uses the tool registries (GA4GH TRS services and gateways, types
+`trs` and `trs-gateway`) of the
 service registry. There is nothing to set; what to know:
 
 - **Registration**: register a tool registry in the service registry to
@@ -239,7 +240,7 @@ service registry. There is nothing to set; what to know:
   [Security headers](deployment.md#security-headers)); a stricter policy
   in front of Krini must allow it, or users upload the schema instead.
 - **Demo**: **Use the demo workflow** is offered only with the built-in
-  workflow examples (`WORKFLOW_EXAMPLES` unset), as it names a tool in
+  workflow examples (`WORKFLOW_EXAMPLES` unset, blank or unreadable), as it names a tool in
   the tool registry of ELIXIR On-Cloud (see
   [Examples](#examples)).
 

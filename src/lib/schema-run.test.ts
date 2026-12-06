@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadSchemaRun } from "./schema-run";
+import { loadSchemaRun, SCHEMA_URL_TIMEOUT_MS } from "./schema-run";
 
 const trsUrl = "https://trs.example.org/ga4gh/trs/v2";
 const trsSchema = { title: "from TRS" };
@@ -138,7 +138,123 @@ describe("loadSchemaRun", () => {
         expect(fetch).toHaveBeenCalledWith("https://example.org/s.json", {
             credentials: "omit",
             headers: { Accept: "application/json" },
+            signal: expect.any(AbortSignal),
         });
+    });
+
+    it("gives up on a schema URL that doesn't answer in time", async () => {
+        const timeout = vi
+            .spyOn(AbortSignal, "timeout")
+            .mockReturnValue(
+                AbortSignal.abort(new DOMException("late", "TimeoutError")),
+            );
+        const fetch = vi.fn(
+            async (_: string | URL | Request, init?: RequestInit) => {
+                throw init?.signal?.reason;
+            },
+        ) as unknown as typeof globalThis.fetch;
+        await expect(
+            loadSchemaRun(
+                request({ kind: "url", url: "https://example.org/s.json" }),
+                fetch,
+            ),
+        ).rejects.toThrow("The schema URL didn't answer in time.");
+        expect(timeout).toHaveBeenCalledWith(SCHEMA_URL_TIMEOUT_MS);
+    });
+
+    it("stops reading a schema URL's answer above 1 MiB", async () => {
+        const chunk = new Uint8Array(512 * 1024).fill(32);
+        let pulled = 0;
+        const body = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                pulled += 1;
+                controller.enqueue(chunk);
+            },
+        });
+        const fetch = fetcher(json(result()), new Response(body));
+        await expect(
+            loadSchemaRun(
+                request({ kind: "url", url: "https://example.org/s.json" }),
+                fetch,
+            ),
+        ).rejects.toThrow("The schema is larger than 1 MiB.");
+        expect(pulled).toBeLessThanOrEqual(4);
+    });
+
+    it("reads a schema URL's answer of exactly 1 MiB, split anywhere", async () => {
+        // a 4-byte character split across two chunks, padded to 1 MiB
+        const emoji = new TextEncoder().encode('{"t":"\u{1F600}"}');
+        const bytes = new Uint8Array(1024 * 1024).fill(32);
+        bytes.set(emoji);
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.enqueue(bytes.slice(0, 8));
+                controller.enqueue(bytes.slice(8));
+                controller.close();
+            },
+        });
+        const run = await loadSchemaRun(
+            request({ kind: "url", url: "https://example.org/s.json" }),
+            fetcher(json(result()), new Response(body)),
+        );
+        expect(run.schema).toEqual({ t: "\u{1F600}" });
+    });
+
+    it("refuses a schema URL's answer of 1 MiB and a byte", async () => {
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.enqueue(new Uint8Array(1024 * 1024 + 1).fill(32));
+                controller.close();
+            },
+        });
+        await expect(
+            loadSchemaRun(
+                request({ kind: "url", url: "https://example.org/s.json" }),
+                fetcher(json(result()), new Response(body)),
+            ),
+        ).rejects.toThrow("The schema is larger than 1 MiB.");
+    });
+
+    it.each([
+        [
+            "times out",
+            new DOMException("late", "TimeoutError"),
+            "The schema URL didn't answer in time.",
+        ],
+        ["breaks off", new TypeError("network"), "Unable to read the schema."],
+    ])("reports a body that %s", async (_, error, message) => {
+        const body = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                controller.error(error);
+            },
+        });
+        await expect(
+            loadSchemaRun(
+                request({ kind: "url", url: "https://example.org/s.json" }),
+                fetcher(json(result()), new Response(body)),
+            ),
+        ).rejects.toThrow(message);
+    });
+
+    it("refuses a schema URL whose length is above 1 MiB", async () => {
+        const answer = new Response("{}", {
+            headers: { "Content-Length": String(2 * 1024 * 1024) },
+        });
+        await expect(
+            loadSchemaRun(
+                request({ kind: "url", url: "https://example.org/s.json" }),
+                fetcher(json(result()), answer),
+            ),
+        ).rejects.toThrow("The schema is larger than 1 MiB.");
+    });
+
+    it("reads a schema URL's answer without a body as empty", async () => {
+        await expect(
+            loadSchemaRun(
+                request({ kind: "url", url: "https://example.org/s.json" }),
+                fetcher(json(result()), new Response(null)),
+            ),
+        ).rejects.toThrow("isn't JSON");
     });
 
     it.each([

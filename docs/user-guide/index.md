@@ -72,7 +72,7 @@ inputs, checks your values as you type, and builds the run request.
 
 1. Choose a WES service.
 2. Under **Workflow from a tool registry**, choose a tool registry (the
-   GA4GH TRS services of the service registry) and enter the tool ID and
+   GA4GH TRS services and gateways of the service registry) and enter the tool ID and
    version ID of the workflow; **Use the demo workflow**, if your
    deployment offers it, enters those of the demo of the I/O Schema (see
    [I/O Schema demo](workflow-examples.md#io-schema-demo)). If the tool
@@ -83,7 +83,7 @@ inputs, checks your values as you type, and builds the run request.
    of type `IO_SCHEMA`, or `ga4gh-io.schema.json` of type `OTHER` next to
    the workflow), **Upload** (a JSON file of at most 1 MiB) or **URL** (an
    `https` URL that allows cross-origin requests, fetched by your browser
-   without credentials). An uploaded schema or one by URL can name the
+   without credentials, which must answer within 15 seconds). An uploaded schema or one by URL can name the
    tool and version itself (`trs_tool_id`, `trs_version_id` of
    `x-ga4gh-workflow`); leave the fields empty to use them.
 4. **Load workflow**. The form below then shows the workflow's inputs and
@@ -91,7 +91,13 @@ inputs, checks your values as you type, and builds the run request.
    WES service doesn't run that type or version. Fill in the inputs and
    **Submit Run**; values that the schema or the service don't allow (e.g.
    a file URL with a scheme that the service can't fetch) are shown at
-   their input.
+   their input. If you change the registry, tool, version, type or schema
+   source afterwards, the form goes back to the plain form until you load
+   the new selection, so it never runs another workflow than the panel
+   names.
+
+If the tool registries can't be listed, the panel says so and offers
+**Try again**; if the service registry lists none, the panel isn't shown.
 
 The workflow runs from the tool registry: its URL is the plain primary
 descriptor in TRS. Conquest runs workflows from GitHub repositories only;
