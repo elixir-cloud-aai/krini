@@ -155,7 +155,11 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                     <Input
                         id={`${id}-tool`}
                         value={toolId}
-                        onChange={(e) => setToolId(e.target.value)}
+                        onChange={(e) => {
+                            setToolId(e.target.value);
+                            // a type chosen for another tool doesn't apply
+                            setDescriptorType("");
+                        }}
                         placeholder={kind === "trs" ? "" : "as in the schema"}
                     />
                 </div>
@@ -245,6 +249,7 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                         onClick={() => {
                             setToolId(demo.toolId);
                             setVersionId(demo.versionId);
+                            setDescriptorType("");
                             setKind("trs");
                         }}
                     >
