@@ -251,6 +251,31 @@ describe("RunFilesOutputProvider deadlines", () => {
         );
     });
 
+    it("reports a timeout that the browser calls a plain abort", async () => {
+        const fetch = vi.fn(
+            (_: unknown, init?: RequestInit) =>
+                new Promise<never>((_resolve, reject) =>
+                    init?.signal?.addEventListener("abort", () =>
+                        reject(new DOMException("aborted", "AbortError")),
+                    ),
+                ),
+        ) as unknown as typeof globalThis.fetch;
+        expect(await expire(provider(fetch).getDownloadUrl(file))).toBe(
+            "the service didn't answer in time",
+        );
+    });
+
+    it("stops listening to the caller once it has the link", async () => {
+        const caller = new AbortController();
+        const remove = vi.spyOn(caller.signal, "removeEventListener");
+        const fetch = slow(
+            () => json({ url: presigned }),
+            () => new Response("data"),
+        );
+        await provider(fetch).fetchOutput(file, { signal: caller.signal });
+        expect(remove).toHaveBeenCalledTimes(1);
+    });
+
     it("lets a large file take longer than the deadline", async () => {
         const body = new Response("data");
         const fetch = slow(

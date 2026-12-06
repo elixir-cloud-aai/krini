@@ -25,7 +25,8 @@ export const RUN_FILES_TIMEOUT_MS = 30_000;
  * stops once the answer is there, so it doesn't cut off reading a large
  * file, and it works in browsers without `AbortSignal.any`.
  * @param signal The caller's signal, if any
- * @returns The request's signal and `stop`, which ends the deadline
+ * @returns The request's signal; `stop`, which ends the deadline; and
+ *   `release`, which also stops passing the caller's abort on
  */
 function deadline(signal?: AbortSignal) {
     const controller = new AbortController();
@@ -39,23 +40,33 @@ function deadline(signal?: AbortSignal) {
     const forward = () => controller.abort(signal?.reason);
     if (signal?.aborted) forward();
     else signal?.addEventListener("abort", forward, { once: true });
-    return { signal: controller.signal, stop: () => clearTimeout(timer) };
+    return {
+        signal: controller.signal,
+        stop: () => clearTimeout(timer),
+        release: () => {
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", forward);
+        },
+    };
 }
 
 /**
  * Rethrow an abort: the caller's with its own reason, a timeout as `late`
  * @param err The error of a request
  * @param signal The caller's signal, if any
+ * @param limited The request's signal from `deadline`
  * @param late Message for a timeout
  */
 function rethrowAbort(
     err: unknown,
     signal: AbortSignal | undefined,
+    limited: AbortSignal,
     late: string,
 ) {
     if (signal?.aborted) throw signal.reason;
-    if (err instanceof DOMException && err.name === "TimeoutError")
-        throw new Error(late);
+    // aborted, but not by the caller: the deadline passed, whatever error
+    // the browser reports for it
+    if (limited.aborted) throw new Error(late);
     if (err instanceof DOMException && err.name === "AbortError") throw err;
 }
 
@@ -111,6 +122,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
             rethrowAbort(
                 err,
                 init?.signal,
+                limit.signal,
                 "the storage didn't answer in time",
             );
             throw new Error(
@@ -154,7 +166,8 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         try {
             return await this.ask(uri, headers, limit.signal, signal);
         } finally {
-            limit.stop();
+            // the link is there: nothing of this request is left to abort
+            limit.release();
         }
     }
 
@@ -177,7 +190,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
                 signal: limited,
             });
         } catch (err) {
-            rethrowAbort(err, signal, late);
+            rethrowAbort(err, signal, limited, late);
             throw new Error("the service can't be reached");
         }
         if (
@@ -187,7 +200,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
             throw new Error("the service offers no download links (JSON mode)");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const body: unknown = await response.json().catch((err) => {
-            rethrowAbort(err, signal, late);
+            rethrowAbort(err, signal, limited, late);
             return null;
         });
         const url = (body as { url?: unknown } | null)?.url;
