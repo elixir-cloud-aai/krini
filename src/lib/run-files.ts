@@ -19,18 +19,45 @@ import { getAccessToken } from "@/lib/service-providers";
 export const RUN_FILES_TIMEOUT_MS = 30_000;
 
 /**
- * A signal that aborts after `RUN_FILES_TIMEOUT_MS` or with the caller's
+ * A deadline for a request, with the caller's abort passed on
+ *
+ * A timer rather than `AbortSignal.timeout` and `AbortSignal.any`: it
+ * stops once the answer is there, so it doesn't cut off reading a large
+ * file, and it works in browsers without `AbortSignal.any`.
  * @param signal The caller's signal, if any
- * @returns The combined signal
+ * @returns The request's signal and `stop`, which ends the deadline
  */
-function deadline(signal?: AbortSignal): AbortSignal {
-    const timeout = AbortSignal.timeout(RUN_FILES_TIMEOUT_MS);
-    return signal ? AbortSignal.any([signal, timeout]) : timeout;
+function deadline(signal?: AbortSignal) {
+    const controller = new AbortController();
+    const timer = setTimeout(
+        () =>
+            controller.abort(
+                new DOMException("no answer in time", "TimeoutError"),
+            ),
+        RUN_FILES_TIMEOUT_MS,
+    );
+    const forward = () => controller.abort(signal?.reason);
+    if (signal?.aborted) forward();
+    else signal?.addEventListener("abort", forward, { once: true });
+    return { signal: controller.signal, stop: () => clearTimeout(timer) };
 }
 
-/** Whether `err` is the timeout of `deadline` */
-const timedOut = (err: unknown) =>
-    err instanceof DOMException && err.name === "TimeoutError";
+/**
+ * Rethrow an abort: the caller's with its own reason, a timeout as `late`
+ * @param err The error of a request
+ * @param signal The caller's signal, if any
+ * @param late Message for a timeout
+ */
+function rethrowAbort(
+    err: unknown,
+    signal: AbortSignal | undefined,
+    late: string,
+) {
+    if (signal?.aborted) throw signal.reason;
+    if (err instanceof DOMException && err.name === "TimeoutError")
+        throw new Error(late);
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+}
 
 /** Source of the access token: an empty string if there is none */
 type TokenSource = () => Promise<string>;
@@ -74,19 +101,24 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         init?: { signal?: AbortSignal },
     ): Promise<Response> {
         const url = await this.link(uri, init?.signal);
+        const limit = deadline(init?.signal);
         try {
             return await this.fetch(url, {
                 credentials: "omit",
-                signal: deadline(init?.signal),
+                signal: limit.signal,
             });
         } catch (err) {
-            if (err instanceof DOMException && err.name === "AbortError")
-                throw err;
-            if (timedOut(err))
-                throw new Error("the storage didn't answer in time");
+            rethrowAbort(
+                err,
+                init?.signal,
+                "the storage didn't answer in time",
+            );
             throw new Error(
                 "the storage doesn't allow previews in the browser: download the file",
             );
+        } finally {
+            // the deadline covers the answer's headers, not the file
+            limit.stop();
         }
     }
 
@@ -118,6 +150,21 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         const headers = new Headers({ Accept: "application/json" });
         const token = await this.getToken();
         if (token) headers.set("Authorization", `Bearer ${token}`);
+        const limit = deadline(signal);
+        try {
+            return await this.ask(uri, headers, limit.signal, signal);
+        } finally {
+            limit.stop();
+        }
+    }
+
+    private async ask(
+        uri: string,
+        headers: Headers,
+        limited: AbortSignal,
+        signal?: AbortSignal,
+    ): Promise<string> {
+        const late = "the service didn't answer in time";
         let response: Response;
         try {
             response = await this.fetch(uri, {
@@ -127,13 +174,10 @@ export class RunFilesOutputProvider implements WesOutputProvider {
                 // reach, and means that the service has no JSON mode
                 redirect: "manual",
                 cache: "no-store",
-                signal: deadline(signal),
+                signal: limited,
             });
         } catch (err) {
-            if (err instanceof DOMException && err.name === "AbortError")
-                throw err;
-            if (timedOut(err))
-                throw new Error("the service didn't answer in time");
+            rethrowAbort(err, signal, late);
             throw new Error("the service can't be reached");
         }
         if (
@@ -143,8 +187,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
             throw new Error("the service offers no download links (JSON mode)");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const body: unknown = await response.json().catch((err) => {
-            if (err instanceof DOMException && err.name === "AbortError")
-                throw err;
+            rethrowAbort(err, signal, late);
             return null;
         });
         const url = (body as { url?: unknown } | null)?.url;

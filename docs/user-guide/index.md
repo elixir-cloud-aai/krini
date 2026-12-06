@@ -140,9 +140,11 @@ storage (an answer `{"url": ..., "expires_at": ...}`), and your browser
 downloads the file from that link. Previews of tables and reports read
 the file from the same link, so they work only if the storage allows
 cross-origin reads; otherwise the page asks you to download the file.
-Outputs named in any other way (e.g. `s3://` URIs) are shown with their
-titles, descriptions and URIs only, and a service whose route answers
-only with a redirect gets the message that it offers no download links.
+The service and the storage each have 30 seconds to start answering
+(reading a large file for a preview may take longer). Outputs named in
+any other way (e.g. `s3://` URIs) are shown with their titles,
+descriptions and URIs only, and a service whose route answers only with
+a redirect gets the message that it offers no download links.
 
 ## Privacy
 

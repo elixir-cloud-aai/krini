@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RUN_FILES_TIMEOUT_MS, RunFilesOutputProvider } from "./run-files";
 
 const base = "https://wes.example.org/ga4gh/wes/v1";
@@ -183,48 +183,136 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
 });
 
 describe("RunFilesOutputProvider deadlines", () => {
-    /** Let every request time out at once, as `AbortSignal.timeout` would */
-    function expire() {
-        return vi
-            .spyOn(AbortSignal, "timeout")
-            .mockImplementation(() =>
-                AbortSignal.abort(new DOMException("late", "TimeoutError")),
-            );
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    /** A promise that fails with the abort reason of `signal` */
+    const aborted = (signal?: AbortSignal | null) =>
+        new Promise<never>((_, reject) => {
+            if (signal?.aborted) reject(signal.reason);
+            signal?.addEventListener("abort", () => reject(signal.reason));
+        });
+
+    /**
+     * A fetch whose route and storage answer as given; "hang" waits for
+     * the request's signal
+     */
+    function slow(
+        route: "hang" | (() => Response),
+        storage: "hang" | (() => Response) = "hang",
+    ) {
+        return vi.fn(
+            async (url: string | URL | Request, init?: RequestInit) => {
+                const reply = String(url).startsWith(base) ? route : storage;
+                return reply === "hang" ? aborted(init?.signal) : reply();
+            },
+        ) as unknown as typeof globalThis.fetch;
     }
 
-    /** A fetch that fails with the abort reason of its signal */
-    const hanging = vi.fn(
-        async (_: string | URL | Request, init?: RequestInit) => {
-            throw init?.signal?.reason;
-        },
-    ) as unknown as typeof globalThis.fetch;
+    /** An answer whose body never ends until `signal` aborts */
+    function stalled(signal: () => AbortSignal | undefined) {
+        const answer = new Response("{");
+        vi.spyOn(answer, "json").mockImplementation(() => aborted(signal()));
+        vi.spyOn(answer, "blob").mockImplementation(() => aborted(signal()));
+        return answer;
+    }
+
+    /** The error message of `promise` once the deadline has passed */
+    async function expire(promise: Promise<unknown>): Promise<string> {
+        const error = promise.then(
+            () => "",
+            (err: unknown) => (err as Error).message,
+        );
+        await vi.advanceTimersByTimeAsync(RUN_FILES_TIMEOUT_MS);
+        return error;
+    }
 
     it("gives up on a route that doesn't answer", async () => {
-        const timeout = expire();
-        await expect(provider(hanging).getDownloadUrl(file)).rejects.toThrow(
+        expect(await expire(provider(slow("hang")).getDownloadUrl(file))).toBe(
             "the service didn't answer in time",
         );
-        expect(timeout).toHaveBeenCalledWith(RUN_FILES_TIMEOUT_MS);
+    });
+
+    it("gives up on a route whose answer doesn't end", async () => {
+        let signal: AbortSignal | undefined;
+        const fetch = vi.fn(async (_: unknown, init?: RequestInit) => {
+            signal = init?.signal ?? undefined;
+            return stalled(() => signal);
+        }) as unknown as typeof globalThis.fetch;
+        expect(await expire(provider(fetch).getDownloadUrl(file))).toBe(
+            "the service didn't answer in time",
+        );
     });
 
     it("gives up on a storage that doesn't answer", async () => {
-        const fetch = fetcher(json({ url: presigned }));
-        const storage = vi.fn(
-            async (url: string | URL | Request, init?: RequestInit) => {
-                if (String(url).startsWith(base)) return fetch(url, init);
-                throw init?.signal?.reason;
-            },
-        ) as unknown as typeof globalThis.fetch;
-        const signal = new AbortController().signal;
-        const timeout = vi.spyOn(AbortSignal, "timeout");
-        // the route answers in time, the storage doesn't
-        timeout.mockImplementationOnce(() => new AbortController().signal);
-        timeout.mockImplementationOnce(() =>
-            AbortSignal.abort(new DOMException("late", "TimeoutError")),
+        const fetch = slow(() => json({ url: presigned }));
+        expect(await expire(provider(fetch).fetchOutput(file))).toBe(
+            "the storage didn't answer in time",
         );
+    });
+
+    it("lets a large file take longer than the deadline", async () => {
+        const body = new Response("data");
+        const fetch = slow(
+            () => json({ url: presigned }),
+            () => body,
+        );
+        const answer = await provider(fetch).fetchOutput(file);
+        await vi.advanceTimersByTimeAsync(2 * RUN_FILES_TIMEOUT_MS);
+        expect(await answer.text()).toBe("data");
+        const init = vi.mocked(fetch).mock.calls[1][1];
+        expect(init?.signal?.aborted).toBe(false);
+    });
+
+    it("passes the caller's abort on, with its reason", async () => {
+        const caller = new AbortController();
+        const reason = new Error("closed");
+        const pending = provider(slow("hang")).getDownloadUrl(file);
+        const answer = provider(slow("hang")).fetchOutput(file, {
+            signal: caller.signal,
+        });
+        caller.abort(reason);
+        await expect(answer).rejects.toBe(reason);
+        expect(await expire(pending)).toBe("the service didn't answer in time");
+    });
+
+    it("passes a caller's abort on while the storage answers", async () => {
+        const caller = new AbortController();
+        const fetch = slow(() => json({ url: presigned }));
+        const answer = provider(fetch).fetchOutput(file, {
+            signal: caller.signal,
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        caller.abort("gone");
+        await expect(answer).rejects.toBe("gone");
+    });
+
+    it("passes an abort from before the request on", async () => {
+        const fetch = slow("hang");
         await expect(
-            provider(storage).fetchOutput(file, { signal }),
-        ).rejects.toThrow("the storage didn't answer in time");
+            provider(fetch).fetchOutput(file, {
+                signal: AbortSignal.abort("early"),
+            }),
+        ).rejects.toBe("early");
+    });
+
+    it("passes a caller's abort on while the answer is read", async () => {
+        const caller = new AbortController();
+        let signal: AbortSignal | undefined;
+        const fetch = vi.fn(async (_: unknown, init?: RequestInit) => {
+            signal = init?.signal ?? undefined;
+            return stalled(() => signal);
+        }) as unknown as typeof globalThis.fetch;
+        // getDownloadUrl takes no signal: only the deadline ends it
+        expect(await expire(provider(fetch).getDownloadUrl(file))).toBe(
+            "the service didn't answer in time",
+        );
+        const linked = provider(fetch).fetchOutput(file, {
+            signal: caller.signal,
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        caller.abort("bye");
+        await expect(linked).rejects.toBe("bye");
     });
 });
 
