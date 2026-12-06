@@ -1,6 +1,6 @@
 "use client";
 import { FileJson, LoaderCircle } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type IoSchemaDemo, MAX_SCHEMA_BYTES } from "@/lib/io-schema";
@@ -51,24 +51,55 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
     const [url, setUrl] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // the tool registries couldn't be listed; a retry lists them again
+    const [listFailed, setListFailed] = useState(false);
+    const [listing, setListing] = useState(0);
+    // the latest load: an older one that ends later is ignored
+    const loads = useRef(0);
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a new value of listing retries the list
     useEffect(() => {
         let cancelled = false;
+        setListFailed(false);
         fetch("/api/workflows/get-trs-servers")
-            .then((res) => (res.ok ? res.json() : []))
-            .catch(() => [])
+            .then((res) => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.json();
+            })
             .then((data: unknown) => {
                 if (cancelled) return;
                 const list = Array.isArray(data) ? (data as TrsServer[]) : [];
                 setServers(list);
                 if (list.length > 0) setTrsUrl((value) => value || list[0].url);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setServers([]);
+                setListFailed(true);
             });
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [listing]);
+
+    /**
+     * Apply a change of the selection: a pending load no longer applies,
+     * and a loaded form of the old selection is dropped, so that the form
+     * never runs another workflow than the panel names
+     * @param apply The change
+     * @param keepType Whether a chosen workflow type still applies
+     */
+    const change = (apply: () => void, keepType = false) => {
+        apply();
+        if (!keepType) setDescriptorType("");
+        loads.current += 1;
+        setLoading(false);
+        if (active) onClear();
+    };
 
     const load = async () => {
+        const mine = ++loads.current;
+        const current = () => loads.current === mine;
         setLoading(true);
         setError(null);
         try {
@@ -84,23 +115,24 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
             } else {
                 source = { kind };
             }
-            onLoad(
-                await loadSchemaRun({
-                    trsUrl,
-                    toolId,
-                    versionId,
-                    descriptorType,
-                    source,
-                }),
-            );
+            const run = await loadSchemaRun({
+                trsUrl,
+                toolId,
+                versionId,
+                descriptorType,
+                source,
+            });
+            if (current()) onLoad(run);
         } catch (err) {
-            setError(err instanceof Error ? err.message : String(err));
+            if (current())
+                setError(err instanceof Error ? err.message : String(err));
         } finally {
-            setLoading(false);
+            if (current()) setLoading(false);
         }
     };
 
-    if (servers !== null && servers.length === 0 && !active) return null;
+    if (servers !== null && servers.length === 0 && !active && !listFailed)
+        return null;
 
     return (
         <section
@@ -132,7 +164,9 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                         id={`${id}-trs`}
                         className="h-9 w-full rounded-md border bg-background px-2"
                         value={trsUrl}
-                        onChange={(e) => setTrsUrl(e.target.value)}
+                        onChange={(e) =>
+                            change(() => setTrsUrl(e.target.value))
+                        }
                         disabled={servers === null}
                     >
                         {servers === null && (
@@ -155,11 +189,10 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                     <Input
                         id={`${id}-tool`}
                         value={toolId}
-                        onChange={(e) => {
-                            setToolId(e.target.value);
+                        onChange={(e) =>
                             // a type chosen for another tool doesn't apply
-                            setDescriptorType("");
-                        }}
+                            change(() => setToolId(e.target.value))
+                        }
                         placeholder={kind === "trs" ? "" : "as in the schema"}
                     />
                 </div>
@@ -173,7 +206,9 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                     <Input
                         id={`${id}-version`}
                         value={versionId}
-                        onChange={(e) => setVersionId(e.target.value)}
+                        onChange={(e) =>
+                            change(() => setVersionId(e.target.value))
+                        }
                         placeholder={kind === "trs" ? "" : "as in the schema"}
                     />
                 </div>
@@ -189,7 +224,9 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                     id={`${id}-type`}
                     className="h-9 w-full rounded-md border bg-background px-2"
                     value={descriptorType}
-                    onChange={(e) => setDescriptorType(e.target.value)}
+                    onChange={(e) =>
+                        change(() => setDescriptorType(e.target.value), true)
+                    }
                 >
                     <option value="">The tool version's only one</option>
                     {DESCRIPTOR_TYPES.map((type) => (
@@ -211,7 +248,9 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                             type="radio"
                             name={`${id}-source`}
                             checked={kind === source.kind}
-                            onChange={() => setKind(source.kind)}
+                            onChange={() =>
+                                change(() => setKind(source.kind), true)
+                            }
                         />
                         {source.label}
                     </label>
@@ -222,7 +261,9 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                     type="file"
                     accept="application/json,.json"
                     aria-label="Schema file"
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    onChange={(e) =>
+                        change(() => setFile(e.target.files?.[0] ?? null), true)
+                    }
                 />
             )}
             {kind === "url" && (
@@ -231,7 +272,7 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                     aria-label="Schema URL"
                     placeholder="https://..."
                     value={url}
-                    onChange={(e) => setUrl(e.target.value)}
+                    onChange={(e) => change(() => setUrl(e.target.value), true)}
                 />
             )}
             <div className="flex flex-wrap items-center gap-2">
@@ -246,22 +287,45 @@ export function IoSchemaSource({ active, onLoad, onClear, demo }: Props) {
                         type="button"
                         variant="outline"
                         title={demo.description}
-                        onClick={() => {
-                            setToolId(demo.toolId);
-                            setVersionId(demo.versionId);
-                            setDescriptorType("");
-                            setKind("trs");
-                        }}
+                        onClick={() =>
+                            change(() => {
+                                setToolId(demo.toolId);
+                                setVersionId(demo.versionId);
+                                setKind("trs");
+                            })
+                        }
                     >
                         Use the demo workflow
                     </Button>
                 )}
                 {active && (
-                    <Button type="button" variant="ghost" onClick={onClear}>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => change(() => {}, true)}
+                    >
                         Use the plain form
                     </Button>
                 )}
             </div>
+            {listFailed && (
+                <div role="alert" className="flex items-center gap-2">
+                    <span className="text-destructive">
+                        The tool registries can't be listed.
+                    </span>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            setServers(null);
+                            setListing((count) => count + 1);
+                        }}
+                    >
+                        Try again
+                    </Button>
+                </div>
+            )}
             {error && (
                 <p role="alert" className="text-destructive">
                     {error}

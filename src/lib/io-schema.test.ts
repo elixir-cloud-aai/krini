@@ -146,12 +146,18 @@ describe("IO_SCHEMA_DEMO", () => {
 describe("ioSchemaDemo", () => {
     it("offers the demo with the built-in examples", () => {
         expect(ioSchemaDemo({})).toEqual(IO_SCHEMA_DEMO);
+        // the built-in examples are used then too
+        expect(ioSchemaDemo({ WORKFLOW_EXAMPLES: " " })).toEqual(
+            IO_SCHEMA_DEMO,
+        );
+        expect(ioSchemaDemo({ WORKFLOW_EXAMPLES: "{" })).toEqual(
+            IO_SCHEMA_DEMO,
+        );
     });
 
     it.each([
         ["[]"],
         ['[{"name":"x"}]'],
-        [""],
     ])("offers none with the deployment's examples (%j)", (value) => {
         expect(ioSchemaDemo({ WORKFLOW_EXAMPLES: value })).toBeNull();
     });

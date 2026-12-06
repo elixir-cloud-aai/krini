@@ -44,6 +44,11 @@ describe("GET /api/workflows/get-trs-servers", () => {
             service("plain", "http://plain.example.org/ga4gh/trs/v2"),
             service("wes", "https://wes.example.org/ga4gh/wes/v1", "wes"),
             service("unnamed", "https://other.example.org/ga4gh/trs/v2"),
+            service(
+                "gateway",
+                "https://gateway.example.org/ga4gh/trs/v2",
+                "trs-gateway",
+            ),
             { id: "no-type" },
             null,
         ]);
@@ -59,6 +64,11 @@ describe("GET /api/workflows/get-trs-servers", () => {
                 id: "unnamed",
                 name: "",
                 url: "https://other.example.org/ga4gh/trs/v2",
+            },
+            {
+                id: "gateway",
+                name: "",
+                url: "https://gateway.example.org/ga4gh/trs/v2",
             },
         ]);
     });

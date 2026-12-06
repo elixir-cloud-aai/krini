@@ -10,6 +10,7 @@
  * credentials); tool and version default to those that the schema names.
  */
 import {
+    MAX_SCHEMA_BYTES,
     parseSchemaText,
     SchemaSourceError,
     schemaUrl,
@@ -42,6 +43,43 @@ export type SchemaRun = TrsToolVersionResult & {
 
 type Fetch = typeof fetch;
 
+/** How long the browser waits for a schema URL to answer */
+export const SCHEMA_URL_TIMEOUT_MS = 15_000;
+
+/**
+ * Read a response as text, up to `MAX_SCHEMA_BYTES`
+ * @param response The response of the schema URL
+ * @returns The text
+ * @throws SchemaSourceError If the response is larger
+ */
+async function limitedText(response: Response): Promise<string> {
+    const tooLarge = () =>
+        new SchemaSourceError("The schema is larger than 1 MiB.");
+    if (Number(response.headers.get("Content-Length")) > MAX_SCHEMA_BYTES)
+        throw tooLarge();
+    if (response.body === null) return "";
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > MAX_SCHEMA_BYTES) {
+            await reader.cancel();
+            throw tooLarge();
+        }
+        chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return new TextDecoder().decode(bytes);
+}
+
 async function schemaText(source: SchemaSource, fetcher: Fetch) {
     if (source.kind === "upload") return source.text;
     if (source.kind === "trs") return null;
@@ -53,8 +91,13 @@ async function schemaText(source: SchemaSource, fetcher: Fetch) {
         response = await fetcher(url, {
             credentials: "omit",
             headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(SCHEMA_URL_TIMEOUT_MS),
         });
-    } catch {
+    } catch (err) {
+        if (err instanceof DOMException && err.name === "TimeoutError")
+            throw new SchemaSourceError(
+                "The schema URL didn't answer in time.",
+            );
         throw new SchemaSourceError(
             "Unable to fetch the schema (it must allow cross-origin requests).",
         );
@@ -63,7 +106,7 @@ async function schemaText(source: SchemaSource, fetcher: Fetch) {
         throw new SchemaSourceError(
             `Unable to fetch the schema (HTTP ${response.status}).`,
         );
-    return response.text();
+    return limitedText(response);
 }
 
 /**
