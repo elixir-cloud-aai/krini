@@ -95,6 +95,8 @@ const user = {
 };
 
 const wesUrl = `https://127.0.0.1:${httpsPort}/ga4gh/wes/v1`;
+/** Path of the mock storage of run files */
+const storagePrefix = "/storage/";
 const tesUrl = `https://127.0.0.1:${httpsPort}/ga4gh/tes/v1`;
 const trsUrl = `https://127.0.0.1:${httpsPort}/ga4gh/trs/v2`;
 const wordCountSchema: unknown = JSON.parse(
@@ -547,6 +549,16 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     const path = url.pathname.startsWith(prefix)
         ? url.pathname.slice(prefix.length)
         : null;
+    // the run's storage: presigned links of the run-files route, without
+    // CORS (a download navigates to them)
+    if (req.method === "GET" && url.pathname.startsWith(storagePrefix)) {
+        res.writeHead(200, {
+            "Content-Type": "text/plain",
+            "Content-Disposition": "attachment",
+            "X-Content-Type-Options": "nosniff",
+        });
+        return res.end(`stored ${url.pathname.slice(storagePrefix.length)}\n`);
+    }
     if (path === null) return send(res, 404, { msg: "not found" }, cors);
 
     // the app reads the service info on the server, without a token
@@ -622,6 +634,30 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         };
         runs.push(run);
         return send(res, 200, { run_id: run.run_id }, cors);
+    }
+
+    // the run-files route (Conquest's): a link to the file in the storage,
+    // as JSON with `Accept: application/json`, else a redirect
+    const file = /^\/runs\/([^/]+)\/files\/(.+)$/.exec(path);
+    if (
+        req.method === "GET" &&
+        file &&
+        runs.some((val) => val.run_id === file[1])
+    ) {
+        const link = `https://127.0.0.1:${httpsPort}${storagePrefix}${file[1]}/${file[2]}?X-Amz-Signature=mock`;
+        if (!(req.headers.accept ?? "").includes("application/json")) {
+            res.writeHead(302, { Location: link, ...cors });
+            return res.end();
+        }
+        return send(
+            res,
+            200,
+            {
+                url: link,
+                expires_at: new Date(Date.now() + 300_000).toISOString(),
+            },
+            cors,
+        );
     }
 
     const run = runs.find((val) => path === `/runs/${val.run_id}`);

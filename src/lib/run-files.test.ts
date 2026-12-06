@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from "vitest";
+import { RunFilesOutputProvider } from "./run-files";
+
+const base = "https://wes.example.org/ga4gh/wes/v1";
+const file = `${base}/runs/r1/files/outputs/counts.tsv`;
+const presigned =
+    "https://s3.example.org/bucket/run/outputs/counts.tsv?X-Amz-Signature=abc";
+
+const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status });
+
+/**
+ * A fetch that answers the run-files route and the presigned URL
+ * @param route Answer of the route (an error: a network error)
+ * @param storage Answer of the presigned URL (an error: a network error)
+ */
+function fetcher(route: Response | Error, storage?: Response | Error) {
+    return vi.fn(async (url: string | URL | Request) => {
+        const reply = String(url).startsWith(base) ? route : storage;
+        if (reply instanceof Error) throw reply;
+        return reply as Response;
+    }) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+}
+
+const provider = (fetch: typeof globalThis.fetch, token = "tok") =>
+    new RunFilesOutputProvider(base, async () => token, fetch);
+
+describe("RunFilesOutputProvider.getDownloadUrl", () => {
+    it("asks the run-files route for a link, with the user's token", async () => {
+        const fetch = fetcher(
+            json({ url: presigned, expires_at: "2026-12-06T20:00:00Z" }),
+        );
+        await expect(provider(fetch).getDownloadUrl(file)).resolves.toBe(
+            presigned,
+        );
+        expect(fetch).toHaveBeenCalledTimes(1);
+        const [url, init] = fetch.mock.calls[0];
+        expect(url).toBe(file);
+        const headers = new Headers(init.headers);
+        expect(headers.get("Accept")).toBe("application/json");
+        expect(headers.get("Authorization")).toBe("Bearer tok");
+        expect(init).toMatchObject({
+            credentials: "omit",
+            redirect: "manual",
+            cache: "no-store",
+        });
+    });
+
+    it("sends no Authorization header without a token", async () => {
+        const fetch = fetcher(json({ url: presigned }));
+        await provider(fetch, "").getDownloadUrl(file);
+        const headers = new Headers(fetch.mock.calls[0][1].headers);
+        expect(headers.has("Authorization")).toBe(false);
+    });
+
+    it("accepts the base URL with a trailing slash", async () => {
+        const fetch = fetcher(json({ url: presigned }));
+        await expect(
+            new RunFilesOutputProvider(
+                `${base}/`,
+                async () => "",
+                fetch,
+            ).getDownloadUrl(file),
+        ).resolves.toBe(presigned);
+    });
+
+    it.each([
+        ["an s3 URI", "s3://bucket/run/outputs/counts.tsv"],
+        [
+            "another host",
+            "https://other.example.org/ga4gh/wes/v1/runs/r1/files/outputs/a",
+        ],
+        ["another route", `${base}/runs/r1`],
+        ["a run ID only", `${base}/runs//files/outputs/a`],
+        ["plain http", file.replace("https:", "http:")],
+        ["credentials", file.replace("https://", "https://user:pw@")],
+        ["no URL", "counts.tsv"],
+    ])("refuses %s without a request", async (_, uri) => {
+        const fetch = fetcher(json({ url: presigned }));
+        await expect(provider(fetch).getDownloadUrl(uri)).rejects.toThrow(
+            "this output isn't a file of the run that Krini can fetch",
+        );
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("says so when the service answers with a redirect only", async () => {
+        const redirect = new Response(null, { status: 302 });
+        await expect(
+            provider(fetcher(redirect)).getDownloadUrl(file),
+        ).rejects.toThrow("the service offers no download links (JSON mode)");
+        const opaque = Object.defineProperty(
+            new Response(null, { status: 200 }),
+            "type",
+            { value: "opaqueredirect" },
+        );
+        await expect(
+            provider(fetcher(opaque)).getDownloadUrl(file),
+        ).rejects.toThrow("the service offers no download links (JSON mode)");
+    });
+
+    it("reports the status of a failed request", async () => {
+        await expect(
+            provider(fetcher(json({}, 404))).getDownloadUrl(file),
+        ).rejects.toThrow("HTTP 404");
+    });
+
+    it("reports a network error", async () => {
+        await expect(
+            provider(fetcher(new TypeError("offline"))).getDownloadUrl(file),
+        ).rejects.toThrow("the service can't be reached");
+    });
+
+    it.each([
+        ["not JSON", new Response("<html>", { status: 200 })],
+        ["no url", json({ expires_at: "x" })],
+        ["a non-https url", json({ url: "http://s3.example.org/a" })],
+        ["a javascript url", json({ url: "javascript:alert(1)" })],
+        ["an invalid url", json({ url: "not a url" })],
+        [
+            "a url with credentials",
+            json({ url: "https://u:p@s3.example.org/a" }),
+        ],
+    ])("refuses an answer with %s", async (_, answer) => {
+        await expect(
+            provider(fetcher(answer)).getDownloadUrl(file),
+        ).rejects.toThrow("the service's answer has no https link");
+    });
+
+    it("uses the session's token and the global fetch by default", async () => {
+        const fetch = vi.fn(
+            async (url: string | URL | Request, _?: RequestInit) =>
+                String(url) === "/auth/api/token"
+                    ? json({ access_token: "session" })
+                    : json({ url: presigned }),
+        );
+        vi.stubGlobal("fetch", fetch);
+        await expect(
+            new RunFilesOutputProvider(base).getDownloadUrl(file),
+        ).resolves.toBe(presigned);
+        const headers = new Headers(fetch.mock.calls[1][1]?.headers);
+        expect(headers.get("Authorization")).toBe("Bearer session");
+    });
+});
+
+describe("RunFilesOutputProvider.fetchOutput", () => {
+    it("reads the file from its link, without credentials", async () => {
+        const fetch = fetcher(json({ url: presigned }), new Response("a\tb\n"));
+        const signal = new AbortController().signal;
+        const response = await provider(fetch).fetchOutput(file, { signal });
+        await expect(response.text()).resolves.toBe("a\tb\n");
+        expect(fetch.mock.calls[0][1].signal).toBe(signal);
+        expect(fetch.mock.calls[1]).toEqual([
+            presigned,
+            { credentials: "omit", signal },
+        ]);
+    });
+
+    it("explains a storage that refuses cross-origin reads", async () => {
+        const fetch = fetcher(json({ url: presigned }), new TypeError("CORS"));
+        await expect(provider(fetch).fetchOutput(file)).rejects.toThrow(
+            "the storage doesn't allow previews in the browser: download the file",
+        );
+    });
+
+    it("passes an abort of the link request on", async () => {
+        const abort = new DOMException("aborted", "AbortError");
+        await expect(provider(fetcher(abort)).fetchOutput(file)).rejects.toBe(
+            abort,
+        );
+    });
+
+    it("passes an abort on", async () => {
+        const abort = new DOMException("aborted", "AbortError");
+        const fetch = fetcher(json({ url: presigned }), abort);
+        await expect(provider(fetch).fetchOutput(file)).rejects.toBe(abort);
+    });
+});

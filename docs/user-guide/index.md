@@ -124,11 +124,17 @@ of runs that didn't complete are marked as partial.
 The tags only help Krini find the schema; they aren't checked, and you
 can change them on runs you start yourself.
 
-Viewing and downloading output files (tables, reports) needs a way for
-your browser to fetch them from the WES service. Conquest reports its
-outputs as `s3://` URIs in the run's bucket and offers no route for users
-to fetch them yet, so on Conquest the outputs are shown with their titles,
-descriptions and URIs only.
+Output files can be downloaded when the WES service names them by a
+run-files route of its own API, `runs/{run_id}/files/{key}` below its
+base URL (Conquest does). Krini asks that route, with your token and
+`Accept: application/json`, for a short-lived link to the file in the
+storage (an answer `{"url": ..., "expires_at": ...}`), and your browser
+downloads the file from that link. Previews of tables and reports read
+the file from the same link, so they work only if the storage allows
+cross-origin reads; otherwise the page asks you to download the file.
+Outputs named in any other way (e.g. `s3://` URIs) are shown with their
+titles, descriptions and URIs only, and a service whose route answers
+only with a redirect gets the message that it offers no download links.
 
 ## Privacy
 

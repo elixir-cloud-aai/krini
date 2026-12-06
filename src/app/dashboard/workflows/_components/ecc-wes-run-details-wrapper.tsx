@@ -1,9 +1,9 @@
 "use client";
-import type { WesOutputProvider } from "@elixir-cloud/wes/providers";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
+import { RunFilesOutputProvider } from "@/lib/run-files";
 import {
     loadRunSchema,
     provenanceFromTags,
@@ -102,21 +102,18 @@ function RunSchemaNotice({ runSchema }: { runSchema: RunSchema }) {
  * The run belongs to the service of the link (`serviceId`, the registry
  * ID), which is selected from the registry list. Without a service in the
  * link, the current selection is used, with a selector to change it.
+ * Output files that the service names by its run-files route
+ * (`runs/{run_id}/files/{key}`) can be downloaded and previewed
+ * (`RunFilesOutputProvider`); other outputs are shown with their URIs.
  * @param props.runId ID of the workflow run
  * @param props.serviceId Registry ID of the run's service, if known
- * @param props.outputProvider Fetches output files for the viewers and
- * downloads of outputs shown by the run's I/O Schema. None yet: no WES
- * that Krini knows offers a route for its users to fetch output files, so
- * outputs are shown by title and description, with their URIs
  */
 export function ECCClientGa4ghWesRunClient({
     runId,
     serviceId,
-    outputProvider,
 }: {
     runId: string;
     serviceId?: string;
-    outputProvider?: WesOutputProvider;
 }) {
     const servers = useWESStore((state) => state.servers);
     const serversLoaded = useWESStore((state) => state.serversLoaded);
@@ -124,6 +121,13 @@ export function ECCClientGa4ghWesRunClient({
     const setSelectedServer = useWESStore((state) => state.setSelectedServer);
     const { wesProvider } = useWESProvider();
     const { runSchema, onRunLog } = useRunSchema();
+    const outputProvider = useMemo(
+        () =>
+            selectedServer
+                ? new RunFilesOutputProvider(selectedServer)
+                : undefined,
+        [selectedServer],
+    );
 
     // only services of the (https-only) registry list can be selected
     const linked = serviceId

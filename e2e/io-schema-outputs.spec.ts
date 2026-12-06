@@ -5,7 +5,14 @@
  * titles and descriptions. Runs from uploaded schemas show their outputs
  * as the service reports them, and say why
  */
-import { addWesRun, expect, login, test } from "./fixtures";
+import {
+    accessToken,
+    addWesRun,
+    expect,
+    login,
+    test,
+    wesRequests,
+} from "./fixtures";
 import { mockHttpsPort } from "./settings";
 
 const trsUrl = `https://127.0.0.1:${mockHttpsPort}/ga4gh/trs/v2`;
@@ -22,6 +29,7 @@ const request = {
     workflow_type_version: "v1.2",
 };
 const count = "https://example.org/runs/run-io/count.txt";
+const wesUrl = `https://127.0.0.1:${mockHttpsPort}/ga4gh/wes/v1`;
 
 test.describe("members", () => {
     test.beforeEach(async ({ page }) => {
@@ -46,6 +54,35 @@ test.describe("members", () => {
                 "The count and the name of the file, as wc prints them.",
             ),
         ).toBeVisible();
+    });
+
+    test("download an output through the service's run-files route", async ({
+        page,
+    }) => {
+        const token = await accessToken(page);
+        const key = "outputs/count.txt";
+        await addWesRun({
+            run_id: "run-files",
+            state: "COMPLETE",
+            request: { ...request, tags },
+            outputs: { count: `${wesUrl}/runs/run-files/files/${key}` },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-files&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        const download = page.waitForEvent("download");
+        await page.getByRole("button", { name: /^Download / }).click();
+        const file = await download;
+        expect(new URL(file.url()).pathname).toBe(`/storage/run-files/${key}`);
+        // the link came from the route, asked with the user's token
+        expect(await wesRequests()).toContainEqual(
+            expect.objectContaining({
+                method: "GET",
+                path: `/runs/run-files/files/${key}`,
+                authorization: `Bearer ${token}`,
+            }),
+        );
     });
 
     test("see why the outputs of a run from an uploaded schema have no hints", async ({
