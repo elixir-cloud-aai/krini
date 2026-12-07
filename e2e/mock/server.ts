@@ -185,8 +185,103 @@ type MockRun = {
     state: string;
     request?: Record<string, unknown>;
     outputs?: unknown;
+    run_log?: Record<string, unknown>;
+    task_logs?: Record<string, unknown>[];
 };
 const runs: MockRun[] = [];
+/** States in which a run has ended: before, its logs aren't there yet */
+const finalStates = [
+    "COMPLETE",
+    "EXECUTOR_ERROR",
+    "SYSTEM_ERROR",
+    "CANCELED",
+    "PREEMPTED",
+];
+
+/** Size limit of the inline mode of the run-files route */
+const inlineMaxBytes = 2 * 1024 * 1024;
+
+/**
+ * The content of a file of a run, for the run-files route
+ *
+ * HTML for `.html` keys; JSON for `.json` keys; numbered lines (about 200 KiB) for
+ * `logs/long.log`; a file above the inline mode's limit for
+ * keys with `huge` (e.g. `outputs/huge.html`); else a line that names
+ * the file.
+ * @param runId ID of the run
+ * @param key Key of the file
+ * @returns The content
+ */
+function runFile(runId: string, key: string): Buffer {
+    if (key.includes("huge")) return Buffer.alloc(inlineMaxBytes + 1, "x");
+    if (key.endsWith(".json"))
+        return Buffer.from(`{"run": "${runId}", "key": "${key}"}\n`);
+    if (key.endsWith(".html"))
+        return Buffer.from(
+            `<!doctype html><html><body><h1>Report of ${runId}</h1></body></html>\n`,
+        );
+    if (key === "logs/long.log")
+        return Buffer.from(
+            Array.from({ length: 20_000 }, (_, i) => `line ${i + 1}\n`).join(
+                "",
+            ),
+        );
+    return Buffer.from(`stored ${runId}/${key}\n`);
+}
+
+/**
+ * Answer the inline mode of the run-files route (Conquest's): the file,
+ * or one range of it, as a download, up to a size limit
+ * @param req The request
+ * @param res The response
+ * @param content The file
+ * @param cors Headers of CORS
+ */
+function sendInline(
+    req: IncomingMessage,
+    res: ServerResponse,
+    content: Buffer,
+    cors: Record<string, string>,
+) {
+    const headers = {
+        ...cors,
+        "Content-Type": "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "Content-Disposition": "attachment",
+        "Cache-Control": "no-store",
+        "Accept-Ranges": "bytes",
+    };
+    const size = content.length;
+    let start = 0;
+    let end = size - 1;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+    if (range && (range[1] || range[2])) {
+        if (range[1]) {
+            start = Number(range[1]);
+            end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+        } else {
+            start = Math.max(0, size - Number(range[2]));
+        }
+        if (start >= size || (!range[1] && Number(range[2]) === 0)) {
+            res.writeHead(416, {
+                ...headers,
+                "Content-Range": `bytes */${size}`,
+            });
+            return res.end();
+        }
+    }
+    const body = content.subarray(start, end + 1);
+    if (body.length > inlineMaxBytes) {
+        res.writeHead(413, cors);
+        return res.end();
+    }
+    res.writeHead(range ? 206 : 200, {
+        ...headers,
+        ...(range && { "Content-Range": `bytes ${start}-${end}/${size}` }),
+    });
+    return res.end(body);
+}
 /** Requests that the WES service received, for the tests */
 const requests: WesRequest[] = [];
 /** Tasks that the TES service accepted */
@@ -377,10 +472,13 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET" && url.pathname === "/mock/tes-requests")
         return send(res, 200, tesRequests);
 
-    // a run as the WES service would report it, e.g. a finished one
+    // a run as the WES service would report it, e.g. a finished one; a
+    // run with the ID of another replaces it (e.g. once it has ended)
     if (req.method === "POST" && url.pathname === "/mock/runs") {
         const run = JSON.parse(await bodyOf(req)) as MockRun;
-        runs.push(run);
+        const index = runs.findIndex((val) => val.run_id === run.run_id);
+        if (index < 0) runs.push(run);
+        else runs[index] = run;
         return send(res, 201, run);
     }
 
@@ -531,8 +629,9 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? "/", wesUrl);
     const cors = {
         "Access-Control-Allow-Origin": appOrigin,
-        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, Range",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Expose-Headers": "Content-Disposition, Content-Range",
         Vary: "Origin",
     };
     if (req.method === "OPTIONS") return send(res, 204, undefined, cors);
@@ -570,11 +669,12 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET" && path === "/service-info")
         return send(res, 200, serviceInfo, cors);
 
-    requests.push({
+    const request: WesRequest = {
         method: req.method ?? "",
         path,
         authorization: req.headers.authorization ?? null,
-    });
+    };
+    requests.push(request);
     const token = bearerOf(req);
     if (!token || !accessTokens.has(token))
         return send(res, 401, { msg: "unauthorized", status_code: 401 }, cors);
@@ -645,14 +745,23 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         return send(res, 200, { run_id: run.run_id }, cors);
     }
 
-    // the run-files route (Conquest's): a link to the file in the storage,
-    // as JSON with `Accept: application/json`, else a redirect
+    // the run-files route (Conquest's): the file itself with
+    // `?inline=1`; a link to the file in the storage, as JSON with
+    // `Accept: application/json`; else a redirect
     const file = /^\/runs\/([^/]+)\/files\/(.+)$/.exec(path);
     if (
         req.method === "GET" &&
         file &&
         runs.some((val) => val.run_id === file[1])
     ) {
+        request.query = url.search;
+        request.range = req.headers.range ?? null;
+        const state = runs.find((val) => val.run_id === file[1])?.state;
+        // the logs of a run that hasn't ended aren't there yet
+        if (file[2].startsWith("logs/") && !finalStates.includes(state ?? ""))
+            return send(res, 404, { msg: "not found", status_code: 404 }, cors);
+        if (url.searchParams.get("inline") === "1")
+            return sendInline(req, res, runFile(file[1], file[2]), cors);
         const link = `https://127.0.0.1:${httpsPort}${storagePrefix}${file[1]}/${file[2]}?X-Amz-Signature=mock`;
         if (!(req.headers.accept ?? "").includes("application/json")) {
             res.writeHead(302, { Location: link, ...cors });
@@ -679,6 +788,10 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
                 state: run.state,
                 request: run.request ?? {},
                 ...(run.outputs === undefined ? {} : { outputs: run.outputs }),
+                ...(run.run_log === undefined ? {} : { run_log: run.run_log }),
+                ...(run.task_logs === undefined
+                    ? {}
+                    : { task_logs: run.task_logs }),
             },
             cors,
         );

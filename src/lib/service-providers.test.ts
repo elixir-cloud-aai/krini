@@ -130,4 +130,35 @@ describe("TokenWesProvider", () => {
         expect(stub.mock.calls[0][0]).toBe("/auth/api/token");
         expect(authorizationOf(stub, 1)).toBe("Bearer token-1");
     });
+
+    it("reads logs on the run-files route through its inline mode", async () => {
+        const stub = vi.fn(
+            async (_input: RequestInfo | URL, _init?: RequestInit) =>
+                new Response("log\n", {
+                    status: 206,
+                    headers: { "Content-Range": "bytes 0-3/4" },
+                }),
+        );
+        vi.stubGlobal("fetch", stub);
+        const provider = new TokenWesProvider(wesUrl, async () => "token-1");
+        const log = `${wesUrl}/runs/r1/files/logs/run.log`;
+        await expect(provider.getLog(log)).resolves.toBe("log\n");
+        expect(stub).toHaveBeenCalledTimes(1);
+        expect(stub.mock.calls[0][0]).toBe(`${log}?inline=1`);
+        expect(stub.mock.calls[0][1]?.redirect).toBe("manual");
+        expect(authorizationOf(stub as never)).toBe("Bearer token-1");
+    });
+
+    it("reads other logs as the Cloud Components do", async () => {
+        const stub = vi.fn(
+            async (_input: RequestInfo | URL, _init?: RequestInit) =>
+                new Response("other\n"),
+        );
+        vi.stubGlobal("fetch", stub);
+        const provider = new TokenWesProvider(wesUrl, async () => "token-1");
+        const log = `${wesUrl}/runs/r1/stdout`;
+        await expect(provider.getLog(log)).resolves.toBe("other\n");
+        expect(stub.mock.calls[0][0]).toBe(log);
+        expect(stub.mock.calls[0][1]?.redirect).toBeUndefined();
+    });
 });

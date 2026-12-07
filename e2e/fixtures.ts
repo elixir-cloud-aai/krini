@@ -58,13 +58,16 @@ async function wesRequests(): Promise<WesRequest[]> {
 
 /**
  * Add a run to the mock WES service, as the service would report it
- * @param run The run: ID, state, run request and outputs
+ * @param run The run: ID, state, run request, outputs, run log and tasks;
+ *   a run with the ID of another replaces it
  */
 async function addWesRun(run: {
     run_id: string;
     state: string;
     request?: Record<string, unknown>;
     outputs?: unknown;
+    run_log?: Record<string, unknown>;
+    task_logs?: Record<string, unknown>[];
 }): Promise<void> {
     const response = await fetch(`${mock}/mock/runs`, {
         method: "POST",

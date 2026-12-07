@@ -61,6 +61,19 @@
                     "x-ga4gh-parameter": {
                         "type": "File"
                     }
+                },
+                "report": {
+                    "type": "string",
+                    "title": "Report",
+                    "description": "A report of the count, as a web page.",
+                    "x-ga4gh-file": {
+                        "kind": "file",
+                        "mediaType": "text/html"
+                    },
+                    "x-ga4gh-parameter": {
+                        "type": "File"
+                    },
+                    "x-ga4gh-ui-widget": "html-viewer"
                 }
             },
             "required": ["count"],
