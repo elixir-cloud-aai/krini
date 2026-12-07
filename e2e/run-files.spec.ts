@@ -10,11 +10,12 @@ import {
     accessToken,
     addWesRun,
     expect,
+    forgiveProblems,
     login,
     test,
     wesRequests,
 } from "./fixtures";
-import { mockHttpsPort } from "./settings";
+import { mockHttpsPort, remoteOrigin } from "./settings";
 
 const trsUrl = `https://127.0.0.1:${mockHttpsPort}/ga4gh/trs/v2`;
 const wesUrl = `https://127.0.0.1:${mockHttpsPort}/ga4gh/wes/v1`;
@@ -181,6 +182,72 @@ test.describe("members", () => {
             }),
         );
         expect(blocked).toEqual([]);
+    });
+
+    test("preview a report without loading its remote resources", async ({
+        page,
+        problems,
+    }) => {
+        // every request to the remote origin, from any frame; none leaves
+        // the browser
+        const remote: string[] = [];
+        await page.context().route(`${remoteOrigin}/**`, (route) => {
+            remote.push(route.request().url());
+            return route.abort();
+        });
+        // what the browser says, e.g. that a policy refused a resource;
+        // the frame's policy refuses the remote resources on purpose, which
+        // the fixture reports (where the frame runs its script) before
+        // this listener runs
+        const console: string[] = [];
+        page.on("console", (message) => {
+            console.push(message.text());
+            forgiveProblems(problems, (problem) =>
+                problem.includes(remoteOrigin),
+            );
+        });
+        await addWesRun({
+            run_id: "run-remote",
+            state: "COMPLETE",
+            request,
+            outputs: {
+                count: `${wesUrl}/runs/run-remote/files/outputs/count.txt`,
+                report: `${wesUrl}/runs/run-remote/files/outputs/remote.html`,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-remote&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        const preview = page.locator('iframe[title="Report"]').contentFrame();
+        const heading = preview.getByRole("heading", {
+            name: "Remote report of run-remote",
+        });
+        await expect(heading).toBeVisible();
+        // inline styles and `data:` images still render
+        await expect(heading).toHaveCSS("color", "rgb(1, 2, 3)");
+        await expect
+            .poll(() =>
+                preview
+                    .getByRole("img", { name: "inline" })
+                    .evaluate((img: HTMLImageElement) =>
+                        img.complete ? img.naturalWidth : -1,
+                    ),
+            )
+            .toBe(1);
+        // wait until the browser has decided on the remote images: the
+        // frame's policy refused them (the browser says so on the console,
+        // and the fixture reports it where the frame runs its script), or
+        // they were requested
+        for (const name of ["image.png", "background.png"])
+            await expect
+                .poll(() =>
+                    [...console, ...problems, ...remote].some((entry) =>
+                        entry.includes(`${remoteOrigin}/${name}`),
+                    ),
+                )
+                .toBe(true);
+        expect(remote).toEqual([]);
     });
 
     test("see that a report above the service's limit is too large to preview", async ({

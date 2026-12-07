@@ -48,6 +48,7 @@ import {
     mockHttpPort,
     mockHttpsPort,
     type RefreshMode,
+    remoteOrigin,
     type TesRequest,
     type WesRequest,
 } from "../settings";
@@ -201,10 +202,49 @@ const finalStates = [
 /** Size limit of the inline mode of the run-files route */
 const inlineMaxBytes = 2 * 1024 * 1024;
 
+/** A pixel, as a `data:` URL */
+const pixel =
+    "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==";
+
+/**
+ * An HTML report that names remote resources in all the ways that load
+ * without scripts (images, a responsive image, a background, a style
+ * sheet, a font, a preload, a frame), loosens the policy by a `<meta>` of
+ * its own, and has an inline style and a `data:` image, which previews
+ * still show
+ * @param runId ID of the run
+ * @returns The report
+ */
+function remoteReport(runId: string): string {
+    const remote = (name: string) => `${remoteOrigin}/${name}`;
+    return [
+        "<!doctype html><html><head>",
+        `<meta http-equiv="Content-Security-Policy" content="default-src *; img-src *">`,
+        `<link rel="stylesheet" href="${remote("style.css")}">`,
+        `<link rel="preload" as="image" href="${remote("preload.png")}">`,
+        `<link rel="prefetch" href="${remote("prefetch.png")}">`,
+        `<style>@font-face{font-family:r;src:url(${remote("font.woff2")})}`,
+        `h1{font-family:r;color:rgb(1, 2, 3)}`,
+        `.bg{background:url(${remote("background.png")});height:8px}</style>`,
+        "</head><body>",
+        `<h1>Remote report of ${runId}</h1>`,
+        `<img alt="remote" src="${remote("image.png")}">`,
+        `<img alt="srcset" srcset="${remote("srcset.png")} 1x">`,
+        `<picture><source srcset="${remote("source.png")}"><img alt="picture"></picture>`,
+        `<div class="bg"></div>`,
+        `<input type="image" alt="input" src="${remote("input.png")}">`,
+        `<video poster="${remote("poster.png")}"></video>`,
+        `<iframe title="nested" src="${remote("frame.html")}"></iframe>`,
+        `<img alt="inline" width="1" height="1" src="${pixel}">`,
+        "</body></html>\n",
+    ].join("");
+}
+
 /**
  * The content of a file of a run, for the run-files route
  *
- * HTML for `.html` keys; JSON for `.json` keys; numbered lines (about 200 KiB) for
+ * A report with remote resources for keys that end in `remote.html`
+ * (`remoteReport`); HTML for other `.html` keys; JSON for `.json` keys; numbered lines (about 200 KiB) for
  * `logs/long.log`; a file above the inline mode's limit for
  * keys with `huge` (e.g. `outputs/huge.html`); else a line that names
  * the file.
@@ -216,6 +256,7 @@ function runFile(runId: string, key: string): Buffer {
     if (key.includes("huge")) return Buffer.alloc(inlineMaxBytes + 1, "x");
     if (key.endsWith(".json"))
         return Buffer.from(`{"run": "${runId}", "key": "${key}"}\n`);
+    if (key.endsWith("remote.html")) return Buffer.from(remoteReport(runId));
     if (key.endsWith(".html"))
         return Buffer.from(
             `<!doctype html><html><body><h1>Report of ${runId}</h1></body></html>\n`,
