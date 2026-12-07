@@ -145,8 +145,12 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
 - **Previews** of tables and HTML reports read the file from the
   route's inline mode (`?inline=1`), which sends the file itself. Reports
   are shown only in a sandboxed frame, in which none of their scripts
-  run. A file above the service's size limit for the inline mode isn't
-  previewed: the page asks you to download it instead.
+  run, and with their inline content only: their inline styles and
+  images embedded as `data:` URLs. Images, style sheets, fonts and frames
+  from other sites aren't loaded, so these sites don't learn that you
+  opened the report; download the report to see it in full. A file above
+  the service's size limit for the inline mode isn't previewed: the page
+  asks you to download it instead.
 - **Logs** on the run-files route, in the **Run Log** and **Task Logs**
   tabs, are read from the inline mode too, but only their last 64 KiB: a
   longer log starts with a note that only its end is shown, with the

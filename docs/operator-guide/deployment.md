@@ -294,7 +294,8 @@ origin in its own CORS settings, and shows logs only up to 2 MiB;
 downloads work either way. Krini never
 sends the token to the storage, and shows HTML files only in a sandboxed
 frame (`sandbox=""`), whose content inherits Krini's Content Security
-Policy.
+Policy and gets a stricter one of its own (see
+[Security headers](#security-headers)).
 
 ## CORS configuration
 
@@ -534,6 +535,12 @@ form-action 'self'; frame-ancestors 'none'
   embeds no other site either: previews of HTML reports are `srcdoc`
   frames with `sandbox=""` (no scripts, an opaque origin), which
   `default-src 'self'` allows and whose content inherits this policy.
+  The Cloud Components put a stricter policy of their own at the top of
+  each preview, `default-src 'none'; img-src data:; style-src
+  'unsafe-inline'`, and remove the report's own `<meta http-equiv>`
+  elements, so a preview loads nothing from any origin (not even the
+  images that this policy allows): a report's remote images would
+  otherwise tell their sites who opened it, and when.
 - **Development:** `next dev` adds `'unsafe-eval'` to `script-src` (for its
   error overlay) and `ws:` `wss:` to `connect-src` (for its hot reload).
   Production builds don't.
