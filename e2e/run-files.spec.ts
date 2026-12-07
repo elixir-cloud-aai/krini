@@ -59,7 +59,7 @@ test.describe("members", () => {
         const stderr = page.locator("[data-stderr]");
         await expect(stderr).toHaveAttribute(
             "value",
-            /^\[Only the end of the log is shown: the last 65536 bytes of \d+\. Download the log for all of it\.\]\nline \d+\n/,
+            /^\[Only the end of the log is shown: the log has \d+ bytes\.\]\nline \d+\n/,
         );
         await expect(stderr).toHaveAttribute("value", /line 20000\n$/);
         // the route's inline mode, with the user's token, for the end
@@ -68,7 +68,7 @@ test.describe("members", () => {
                 method: "GET",
                 path: "/runs/run-logs/files/logs/long.log",
                 query: "?inline=1",
-                range: "bytes=-65536",
+                range: "bytes=-65537",
                 authorization: `Bearer ${token}`,
             }),
         );
@@ -110,5 +110,29 @@ test.describe("members", () => {
             }),
         );
         expect(blocked).toEqual([]);
+    });
+
+    test("see that a report above the service's limit is too large to preview", async ({
+        page,
+    }) => {
+        await addWesRun({
+            run_id: "run-huge",
+            state: "COMPLETE",
+            request,
+            outputs: {
+                count: `${wesUrl}/runs/run-huge/files/outputs/count.txt`,
+                report: `${wesUrl}/runs/run-huge/files/outputs/huge.html`,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-huge&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        await expect(
+            page.getByText(
+                "Can't show the file: the file is too large to preview. Download it instead.",
+            ),
+        ).toBeVisible();
+        await expect(page.locator('iframe[title="Report"]')).toHaveCount(0);
     });
 });

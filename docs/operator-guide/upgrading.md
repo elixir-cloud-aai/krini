@@ -27,6 +27,16 @@ caveat for upgrades from 0.1.0 below.
 
 ## From 0.1.0 to the next release
 
+Krini reads run logs and previews of output files through the inline
+mode of a WES service's run-files route (see [Run files of WES
+services](deployment.md#run-files-of-wes-services)), and asks for the
+end of logs with a `Range` header. WES services with a run-files route
+should allow `Range` and expose `Content-Disposition` and `Content-Range`
+in their CORS settings (see [CORS
+configuration](deployment.md#cors-configuration)); without the inline
+mode, previews and logs work only as before, if the storage allows
+Krini's origin.
+
 Krini no longer needs sticky sessions for more than one replica: it
 records refresh tokens that the provider rejected in a cookie
 (`refresh_rejected`) instead of the memory of each pod (see

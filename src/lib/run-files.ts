@@ -30,13 +30,19 @@ import { getAccessToken, type TokenSource } from "@/lib/access-token";
 /** How long a request to the route or the storage may take */
 export const RUN_FILES_TIMEOUT_MS = 30_000;
 
-/** How much of the end of a log is read: logs can be large */
+/** How much of the end of a log is shown: logs can be large */
 export const LOG_TAIL_BYTES = 64 * 1024;
 
 /**
- * An HTTP error of the route or the storage, with its status: the Cloud
- * Components show a `404` of a log of a run that hasn't ended as a log
- * that isn't there yet
+ * The most of a log that is read when the service sends all of it (no
+ * inline mode, or no `Range`): longer logs aren't shown
+ */
+export const LOG_MAX_BYTES = 2 * 1024 * 1024;
+
+/**
+ * An HTTP error of the route or the storage, with its status (from
+ * cloud-components#622 on, the Cloud Components show a `404` of a log of a
+ * run that hasn't ended as a log that isn't there yet, by its `status`)
  */
 export class RunFilesHttpError extends Error {
     /**
@@ -52,18 +58,91 @@ export class RunFilesHttpError extends Error {
     }
 }
 
+/** A request that didn't reach the service, e.g. one refused by CORS */
+class Unreachable extends Error {}
+
+/** A log above `LOG_MAX_BYTES` */
+class TooLarge extends Error {}
+
 /**
- * The note before the end of a long log, from the `Content-Range` of a
- * partial answer
+ * Where a partial answer starts, and the size of the whole file
  * @param range The value of `Content-Range`, if any
- * @returns The note, or `null` if the answer starts at the log's start or
- *   its range is unknown
+ * @returns `start` and `size`, or `null` if the range is unknown
  */
-function tailNote(range: string | null): string | null {
-    const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(range ?? "");
-    if (!match || Number(match[1]) === 0) return null;
-    const shown = Number(match[2]) - Number(match[1]) + 1;
-    return `[Only the end of the log is shown: the last ${shown} bytes of ${match[3]}. Download the log for all of it.]`;
+function contentRange(
+    range: string | null,
+): { start: number; size: number } | null {
+    const match = /^bytes (\d+)-\d+\/(\d+)$/.exec(range ?? "");
+    return match ? { start: Number(match[1]), size: Number(match[2]) } : null;
+}
+
+/**
+ * The text of a log, or of its end
+ *
+ * The end is read with one byte more than `LOG_TAIL_BYTES`: if that byte
+ * is a line break, the end starts with a full line; else its first line
+ * is cut and dropped.
+ * @param bytes The bytes read, from `start` on
+ * @param start Where they start in the log
+ * @param size Size of the whole log
+ * @returns The log, or its end after a note that says so
+ */
+function tailOf(bytes: Uint8Array, start: number, size: number): string {
+    const decoder = new TextDecoder();
+    if (start === 0 && bytes.length <= LOG_TAIL_BYTES + 1)
+        return decoder.decode(bytes);
+    const text = decoder.decode(
+        bytes.subarray(Math.max(0, bytes.length - LOG_TAIL_BYTES - 1)),
+    );
+    const from = text.startsWith("\n") ? 1 : text.indexOf("\n") + 1;
+    return `[Only the end of the log is shown: the log has ${size} bytes.]\n${text.slice(from)}`;
+}
+
+/**
+ * Read a body, up to a size limit
+ * @param response The response
+ * @param max The most bytes to read
+ * @param signal Stops the reading, which then fails with its reason
+ * @returns The bytes
+ * @throws TooLarge Above `max`; else the reason of `signal`, or the
+ *   error of the body
+ */
+async function readCapped(
+    response: Response,
+    max: number,
+    signal: AbortSignal,
+): Promise<Uint8Array> {
+    if (!response.body) return new Uint8Array();
+    const reader = response.body.getReader();
+    const cancel = () => {
+        reader.cancel(signal.reason).catch(() => undefined);
+    };
+    if (signal.aborted) cancel();
+    else signal.addEventListener("abort", cancel, { once: true });
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (signal.aborted) throw signal.reason;
+            if (done) break;
+            length += value.length;
+            if (length > max) {
+                cancel();
+                throw new TooLarge("the log is too large to show");
+            }
+            chunks.push(value);
+        }
+    } finally {
+        signal.removeEventListener("abort", cancel);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return bytes;
 }
 
 /**
@@ -159,7 +238,9 @@ export class RunFilesOutputProvider implements WesOutputProvider {
 
     /**
      * Whether the Cloud Components may offer a file for viewing and
-     * downloading (e.g. a URL in a task's system logs)
+     * downloading, e.g. a URL in a task's system logs (the optional
+     * `WesOutputProvider.accepts` of cloud-components#622; older Cloud
+     * Components don't call it)
      * @param uri URL of the file
      * @returns Whether it is a file on this service's run-files route
      */
@@ -204,10 +285,17 @@ export class RunFilesOutputProvider implements WesOutputProvider {
 
     /**
      * Read the end of a log, from the route's inline mode
+     *
+     * It asks for the last `LOG_TAIL_BYTES` (and one byte more, see
+     * `tailOf`), and once more without `Range` if the request doesn't
+     * reach the service (a service whose CORS settings don't allow
+     * `Range`). A service without the inline mode sends the log from the
+     * storage. A log that comes whole is read up to `LOG_MAX_BYTES`, and
+     * only its end is shown.
      * @param uri URL of the log on the service's run-files route
      * @param init `signal` aborts the requests
-     * @returns The log; for a long log, its last `LOG_TAIL_BYTES` from the
-     *   first full line on, after a note that says so
+     * @returns The log; for a long log, its end from the first full line
+     *   on, after a note that says so
      * @throws Error With a message for the user (`RunFilesHttpError` for
      *   HTTP errors), or the abort
      */
@@ -219,43 +307,68 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         this.check(uri);
         const limit = deadline(signal);
         let response: Response;
-        let text: string;
         try {
             response = await this.inline(
                 uri,
                 limit.signal,
                 signal,
-                `bytes=-${LOG_TAIL_BYTES}`,
-            );
-            if (isRedirect(response)) {
-                limit.release();
-                response = await this.fromStorage(uri, signal);
-            }
-            // a log that is empty has no range to send
-            if (response.status === 416) return "";
-            if (response.status === 413)
-                throw new Error("the log is too large to show");
-            if (!response.ok) throw new RunFilesHttpError(response.status);
-            text = await response.text().catch((err: unknown) => {
-                rethrowAbort(
-                    err,
-                    signal,
-                    limit.signal,
-                    "the service didn't answer in time",
-                );
-                throw new Error("the log couldn't be read");
+                `bytes=-${LOG_TAIL_BYTES + 1}`,
+            ).catch((err: unknown) => {
+                if (!(err instanceof Unreachable)) throw err;
+                return this.inline(uri, limit.signal, signal);
             });
+        } finally {
+            // the body has a deadline of its own (`logText`)
+            limit.release();
+        }
+        if (isRedirect(response)) {
+            response = await this.fromStorage(uri, signal);
+            if (!response.ok) throw new RunFilesHttpError(response.status);
+            return this.logText(response, signal, "the storage");
+        }
+        // a log that is empty has no range to send
+        if (response.status === 416) return "";
+        if (response.status === 413)
+            throw new Error("the log is too large to show");
+        if (!response.ok) throw new RunFilesHttpError(response.status);
+        const range =
+            response.status === 206
+                ? contentRange(response.headers.get("Content-Range"))
+                : null;
+        return this.logText(response, signal, "the service", range);
+    }
+
+    /**
+     * Read the body of a log, within the deadline and `LOG_MAX_BYTES`
+     * @param response The answer with the log, or a range of it
+     * @param signal The caller's signal, if any
+     * @param sender Who sends the body, for the message of a timeout
+     * @param range Where a partial answer starts, and the log's size
+     * @returns The log, or its end (`tailOf`)
+     */
+    private async logText(
+        response: Response,
+        signal: AbortSignal | undefined,
+        sender: string,
+        range: { start: number; size: number } | null = null,
+    ): Promise<string> {
+        const limit = deadline(signal);
+        let bytes: Uint8Array;
+        try {
+            bytes = await readCapped(response, LOG_MAX_BYTES, limit.signal);
+        } catch (err) {
+            rethrowAbort(
+                err,
+                signal,
+                limit.signal,
+                `${sender} didn't answer in time`,
+            );
+            if (err instanceof TooLarge) throw err;
+            throw new Error("the log couldn't be read");
         } finally {
             limit.release();
         }
-        const note =
-            response.status === 206
-                ? tailNote(response.headers.get("Content-Range"))
-                : null;
-        if (note === null) return text;
-        // the range starts within a line (or a character): drop that part
-        const start = text.indexOf("\n");
-        return `${note}\n${start < 0 ? text : text.slice(start + 1)}`;
+        return tailOf(bytes, range?.start ?? 0, range?.size ?? bytes.length);
     }
 
     /**
@@ -333,7 +446,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
                 limited,
                 "the service didn't answer in time",
             );
-            throw new Error("the service can't be reached");
+            throw new Unreachable("the service can't be reached");
         }
     }
 

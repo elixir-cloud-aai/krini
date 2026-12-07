@@ -147,21 +147,19 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
   are shown only in a sandboxed frame, in which none of their scripts
   run. A file above the service's size limit for the inline mode isn't
   previewed: the page asks you to download it instead.
-- **Logs** in the **Run Log** and **Task Logs** tabs are read from the
-  inline mode too, but only their last 64 KiB: a longer log starts with
-  a note that only its end is shown. A log that a running run hasn't
-  written yet may show an error (`HTTP 404`) until the run has ended.
-- **Files in task system logs:** URLs of the run-files route in a task's
-  system logs (e.g. a task's provenance JSON) can be viewed and
-  downloaded the same way, once the run element of the Cloud Components
-  offers them (planned).
+- **Logs** on the run-files route, in the **Run Log** and **Task Logs**
+  tabs, are read from the inline mode too, but only their last 64 KiB: a
+  longer log starts with a note that only its end is shown, with the
+  log's size. A log that a running run hasn't written yet may show an
+  error (`HTTP 404`) until the run has ended.
 
 The service and the storage each have 30 seconds to start answering
 (reading a large file for a preview may take longer). If the service has
 no inline mode (its route answers with a redirect), previews and logs
 read the file from the storage link instead, which works only if the
 storage allows cross-origin reads; otherwise the page asks you to
-download the file. Outputs named in any other way (e.g. `s3://` URIs) are
+download the file. Logs from the storage are shown only up to 2 MiB,
+and of those only the end. Outputs named in any other way (e.g. `s3://` URIs) are
 shown with their titles, descriptions and URIs only, and a service whose
 route answers downloads only with a redirect gets the message that it
 offers no download links.

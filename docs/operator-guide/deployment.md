@@ -276,18 +276,20 @@ it to work in the browser, the route needs two modes:
 - **Inline mode** (`?inline=1`): the file itself (`200`) or one byte
   range of it (`206` with `Content-Range`, for `Range: bytes=-<n>`, the
   end of a log), up to a size limit (`413` above it), for previews and
-  logs. Krini asks for the last 64 KiB of logs; a `416` for that range
-  means an empty log. Send the files as downloads that a browser doesn't
+  logs. Krini asks for the last 64 KiB (and one byte) of logs; a `416`
+  for that range means an empty log. If that request doesn't get
+  through (e.g. CORS settings without `Range`), Krini asks once more
+  without `Range`. Send the files as downloads that a browser doesn't
   render: `Content-Type: application/octet-stream`,
   `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`,
   and best `Content-Security-Policy: sandbox; default-src 'none'`.
 
-Conquest has both modes, the inline mode from
-[conquest#23](https://github.com/elixir-cloud-aai/conquest/pull/23) on:
-deploy a version that includes it. Without the inline mode (the route
+Conquest, for example, has both modes; deploy a version with the
+inline mode of its run-files route. Without the inline mode (the route
 answers with a redirect to the storage), Krini reads previews and logs
 from the storage link, which works only if the storage allows Krini's
-origin in its own CORS settings; downloads work either way. Krini never
+origin in its own CORS settings, and shows logs only up to 2 MiB;
+downloads work either way. Krini never
 sends the token to the storage, and shows HTML files only in a sandboxed
 frame (`sandbox=""`), whose content inherits Krini's Content Security
 Policy.

@@ -80,8 +80,8 @@ class TokenWesProvider extends RestWesProvider {
      * Fetch the text of a log
      * @param url URL of the log
      * @returns The log; for a long log on the run-files route, its end
-     * @throws Error With a message for the user, with a numeric `status`
-     *   for HTTP errors of the run-files route
+     * @throws Error With a message for the user; `RunFilesHttpError`,
+     *   with a numeric `status`, for HTTP errors of the run-files route
      */
     async getLog(url: string): Promise<string> {
         if (this.runFiles.accepts(url)) return this.runFiles.readLog(url);

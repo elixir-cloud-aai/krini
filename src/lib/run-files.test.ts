@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    LOG_MAX_BYTES,
     LOG_TAIL_BYTES,
     RUN_FILES_TIMEOUT_MS,
     RunFilesHttpError,
@@ -520,6 +521,17 @@ const partial = (body: string, range: string | null) =>
         headers: range === null ? {} : { "Content-Range": range },
     });
 
+/** A body that never ends, and fails to cancel */
+const endless = () =>
+    new Response(
+        new ReadableStream<Uint8Array>({
+            pull: () => undefined,
+            cancel: () => {
+                throw new Error("can't cancel");
+            },
+        }),
+    );
+
 describe("RunFilesOutputProvider.readLog", () => {
     it("asks the inline mode for the log's end, with the token", async () => {
         const fetch = fetcher(
@@ -530,10 +542,11 @@ describe("RunFilesOutputProvider.readLog", () => {
         await expect(provider(fetch).readLog(file)).resolves.toBe(
             "all of it\n",
         );
+        expect(fetch).toHaveBeenCalledTimes(1);
         const [url, init] = fetch.mock.calls[0];
         expect(url).toBe(inlineUrl);
         const headers = new Headers(init.headers);
-        expect(headers.get("Range")).toBe(`bytes=-${LOG_TAIL_BYTES}`);
+        expect(headers.get("Range")).toBe(`bytes=-${LOG_TAIL_BYTES + 1}`);
         expect(headers.get("Authorization")).toBe("Bearer tok");
         expect(init).toMatchObject({
             credentials: "omit",
@@ -549,7 +562,18 @@ describe("RunFilesOutputProvider.readLog", () => {
             partial("rt of a line\nline 2\nline 3\n", "bytes 1000-1028/1029"),
         );
         await expect(provider(fetch).readLog(file)).resolves.toBe(
-            "[Only the end of the log is shown: the last 29 bytes of 1029. Download the log for all of it.]\nline 2\nline 3\n",
+            "[Only the end of the log is shown: the log has 1029 bytes.]\nline 2\nline 3\n",
+        );
+    });
+
+    it("keeps the first line of an end that starts with a full line", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            partial("\nline 1\nline 2\n", "bytes 999-1013/1014"),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toBe(
+            "[Only the end of the log is shown: the log has 1014 bytes.]\nline 1\nline 2\n",
         );
     });
 
@@ -560,7 +584,7 @@ describe("RunFilesOutputProvider.readLog", () => {
             partial("no newline", "bytes 5000-5009/5010"),
         );
         await expect(provider(fetch).readLog(file)).resolves.toBe(
-            "[Only the end of the log is shown: the last 10 bytes of 5010. Download the log for all of it.]\nno newline",
+            "[Only the end of the log is shown: the log has 5010 bytes.]\nno newline",
         );
     });
 
@@ -572,9 +596,34 @@ describe("RunFilesOutputProvider.readLog", () => {
         await expect(provider(fetch).readLog(file)).resolves.toBe("text");
     });
 
+    it("shows a partial answer without a body as empty", async () => {
+        const fetch = fetcher(json({}), undefined, partial("", null));
+        vi.spyOn(Response.prototype, "body", "get").mockReturnValue(null);
+        await expect(provider(fetch).readLog(file)).resolves.toBe("");
+    });
+
     it("shows a whole log that the service sends", async () => {
         const fetch = fetcher(json({}), undefined, new Response("whole\n"));
         await expect(provider(fetch).readLog(file)).resolves.toBe("whole\n");
+    });
+
+    it("shows only the end of a long whole log", async () => {
+        const body = `${"a".repeat(LOG_TAIL_BYTES)}\nlast\n`;
+        const fetch = fetcher(json({}), undefined, new Response(body));
+        await expect(provider(fetch).readLog(file)).resolves.toBe(
+            `[Only the end of the log is shown: the log has ${body.length} bytes.]\nlast\n`,
+        );
+    });
+
+    it("doesn't read a whole log above the limit", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            new Response(new Uint8Array(LOG_MAX_BYTES + 1)),
+        );
+        await expect(provider(fetch).readLog(file)).rejects.toThrow(
+            "the log is too large to show",
+        );
     });
 
     it("shows an empty log for a range that the log doesn't have", async () => {
@@ -617,10 +666,51 @@ describe("RunFilesOutputProvider.readLog", () => {
         expect(error).toMatchObject({ status, message });
     });
 
+    it("asks once more without Range if the request doesn't get through", async () => {
+        const fetch = vi.fn(
+            async (_: string | URL | Request, init?: RequestInit) => {
+                if (new Headers(init?.headers).has("Range"))
+                    throw new TypeError("CORS");
+                return new Response("whole\n");
+            },
+        ) as unknown as typeof globalThis.fetch & ReturnType<typeof vi.fn>;
+        await expect(provider(fetch).readLog(file)).resolves.toBe("whole\n");
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(fetch.mock.calls[1][0]).toBe(inlineUrl);
+        const headers = new Headers(fetch.mock.calls[1][1].headers);
+        expect(headers.get("Authorization")).toBe("Bearer tok");
+    });
+
+    it("reports a service that can't be reached either way", async () => {
+        const fetch = fetcher(json({}), undefined, new TypeError("offline"));
+        await expect(provider(fetch).readLog(file)).rejects.toThrow(
+            "the service can't be reached",
+        );
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("passes an abort of the request on without asking again", async () => {
+        const abort = new DOMException("aborted", "AbortError");
+        const fetch = fetcher(json({}), undefined, abort);
+        await expect(provider(fetch).readLog(file)).rejects.toBe(abort);
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
     it("reads the log from its link without the inline mode", async () => {
         const fetch = fetcher(json({ url: presigned }), new Response("log\n"));
         await expect(provider(fetch).readLog(file)).resolves.toBe("log\n");
         expect(fetch.mock.calls[2][0]).toBe(presigned);
+        expect(new Headers(fetch.mock.calls[2][1].headers).has("Range")).toBe(
+            false,
+        );
+    });
+
+    it("shows only the end of a long log from its link", async () => {
+        const body = `${"b".repeat(LOG_TAIL_BYTES + 10)}\nend\n`;
+        const fetch = fetcher(json({ url: presigned }), new Response(body));
+        await expect(provider(fetch).readLog(file)).resolves.toBe(
+            `[Only the end of the log is shown: the log has ${body.length} bytes.]\nend\n`,
+        );
     });
 
     it("reports a failed read of the log from its link", async () => {
@@ -647,7 +737,17 @@ describe("RunFilesOutputProvider.readLog deadlines", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
-    it("gives up on a log that doesn't come in time", async () => {
+    /** The error message of `promise` once the deadline has passed */
+    async function expire(promise: Promise<unknown>): Promise<string> {
+        const error = promise.then(
+            () => "",
+            (err: unknown) => (err as Error).message,
+        );
+        await vi.advanceTimersByTimeAsync(RUN_FILES_TIMEOUT_MS);
+        return error;
+    }
+
+    it("gives up on a service that doesn't answer", async () => {
         const fetch = vi.fn(
             (_: unknown, init?: RequestInit) =>
                 new Promise<never>((_resolve, reject) =>
@@ -656,52 +756,51 @@ describe("RunFilesOutputProvider.readLog deadlines", () => {
                     ),
                 ),
         ) as unknown as typeof globalThis.fetch;
-        const error = provider(fetch)
-            .readLog(file)
-            .then(
-                () => "",
-                (err: unknown) => (err as Error).message,
-            );
-        await vi.advanceTimersByTimeAsync(RUN_FILES_TIMEOUT_MS);
-        expect(await error).toBe("the service didn't answer in time");
+        expect(await expire(provider(fetch).readLog(file))).toBe(
+            "the service didn't answer in time",
+        );
     });
 
     it("gives up on a log whose body doesn't end", async () => {
-        let signal: AbortSignal | undefined;
-        const fetch = vi.fn(async (_: unknown, init?: RequestInit) => {
-            signal = init?.signal ?? undefined;
-            const answer = new Response("x");
-            vi.spyOn(answer, "text").mockImplementation(
-                () =>
-                    new Promise<never>((_resolve, reject) =>
-                        signal?.addEventListener("abort", () =>
-                            reject(new DOMException("aborted", "AbortError")),
-                        ),
-                    ),
-            );
-            return answer;
-        }) as unknown as typeof globalThis.fetch;
-        const error = provider(fetch)
-            .readLog(file)
-            .then(
-                () => "",
-                (err: unknown) => (err as Error).message,
-            );
-        await vi.advanceTimersByTimeAsync(RUN_FILES_TIMEOUT_MS);
-        expect(await error).toBe("the service didn't answer in time");
+        const fetch = fetcher(json({}), undefined, endless());
+        expect(await expire(provider(fetch).readLog(file))).toBe(
+            "the service didn't answer in time",
+        );
     });
 
-    it("passes an abort while the body is read on", async () => {
-        const abort = new DOMException("aborted", "AbortError");
-        const answer = new Response("x");
-        vi.spyOn(answer, "text").mockRejectedValue(abort);
-        const fetch = fetcher(json({}), undefined, answer);
-        await expect(provider(fetch).readLog(file)).rejects.toBe(abort);
+    it("gives up on a storage whose body doesn't end", async () => {
+        const fetch = fetcher(json({ url: presigned }), endless());
+        expect(await expire(provider(fetch).readLog(file))).toBe(
+            "the storage didn't answer in time",
+        );
+    });
+
+    it("passes a caller's abort on while the body is read", async () => {
+        const caller = new AbortController();
+        const fetch = fetcher(json({}), undefined, endless());
+        const log = provider(fetch).readLog(file, { signal: caller.signal });
+        await vi.advanceTimersByTimeAsync(0);
+        caller.abort("bye");
+        await expect(log).rejects.toBe("bye");
+    });
+
+    it("passes a caller's abort from before the body is read on", async () => {
+        const caller = new AbortController();
+        const fetch = vi.fn(async () => {
+            caller.abort("late");
+            return endless();
+        }) as unknown as typeof globalThis.fetch;
+        await expect(
+            provider(fetch).readLog(file, { signal: caller.signal }),
+        ).rejects.toBe("late");
     });
 
     it("reports a body that breaks off", async () => {
-        const answer = new Response("x");
-        vi.spyOn(answer, "text").mockRejectedValue(new TypeError("reset"));
+        const answer = new Response(
+            new ReadableStream<Uint8Array>({
+                pull: (controller) => controller.error(new TypeError("reset")),
+            }),
+        );
         const fetch = fetcher(json({}), undefined, answer);
         await expect(provider(fetch).readLog(file)).rejects.toThrow(
             "the log couldn't be read",

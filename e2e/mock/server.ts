@@ -197,12 +197,14 @@ const inlineMaxBytes = 2 * 1024 * 1024;
  *
  * HTML for `.html` keys; numbered lines (about 200 KiB) for
  * `logs/long.log`; a file above the inline mode's limit for
- * `outputs/huge.txt`; else a line that names the file.
+ * keys with `huge` (e.g. `outputs/huge.html`); else a line that names
+ * the file.
  * @param runId ID of the run
  * @param key Key of the file
  * @returns The content
  */
 function runFile(runId: string, key: string): Buffer {
+    if (key.includes("huge")) return Buffer.alloc(inlineMaxBytes + 1, "x");
     if (key.endsWith(".html"))
         return Buffer.from(
             `<!doctype html><html><body><h1>Report of ${runId}</h1></body></html>\n`,
@@ -213,8 +215,6 @@ function runFile(runId: string, key: string): Buffer {
                 "",
             ),
         );
-    if (key === "outputs/huge.txt")
-        return Buffer.alloc(inlineMaxBytes + 1, "x");
     return Buffer.from(`stored ${runId}/${key}\n`);
 }
 
@@ -655,11 +655,12 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET" && path === "/service-info")
         return send(res, 200, serviceInfo, cors);
 
-    requests.push({
+    const request: WesRequest = {
         method: req.method ?? "",
         path,
         authorization: req.headers.authorization ?? null,
-    });
+    };
+    requests.push(request);
     const token = bearerOf(req);
     if (!token || !accessTokens.has(token))
         return send(res, 401, { msg: "unauthorized", status_code: 401 }, cors);
@@ -739,9 +740,8 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         file &&
         runs.some((val) => val.run_id === file[1])
     ) {
-        const last = requests[requests.length - 1];
-        last.query = url.search;
-        last.range = req.headers.range ?? null;
+        request.query = url.search;
+        request.range = req.headers.range ?? null;
         if (url.searchParams.get("inline") === "1")
             return sendInline(req, res, runFile(file[1], file[2]), cors);
         const link = `https://127.0.0.1:${httpsPort}${storagePrefix}${file[1]}/${file[2]}?X-Amz-Signature=mock`;
