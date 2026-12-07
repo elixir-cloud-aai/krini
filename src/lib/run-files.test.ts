@@ -591,13 +591,28 @@ describe("RunFilesOutputProvider.readLog", () => {
     it.each([
         ["no Content-Range", null],
         ["an unknown Content-Range", "bytes */10"],
-    ])("shows a partial answer with %s as it is", async (_, range) => {
-        const fetch = fetcher(json({}), undefined, partial("text", range));
-        await expect(provider(fetch).readLog(file)).resolves.toBe("text");
+    ])("shows a partial answer with %s as an end", async (_, range) => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            partial("cut line\nline 2\n", range),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toBe(
+            "[Only the end of the log is shown.]\nline 2\n",
+        );
+    });
+
+    it("shows a partial answer from the log's start as it is", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            partial("short\n", "bytes 0-5/6"),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toBe("short\n");
     });
 
     it("shows a partial answer without a body as empty", async () => {
-        const fetch = fetcher(json({}), undefined, partial("", null));
+        const fetch = fetcher(json({}), undefined, partial("", "bytes 0-0/1"));
         vi.spyOn(Response.prototype, "body", "get").mockReturnValue(null);
         await expect(provider(fetch).readLog(file)).resolves.toBe("");
     });

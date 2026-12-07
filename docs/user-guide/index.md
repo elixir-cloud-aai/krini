@@ -159,10 +159,10 @@ no inline mode (its route answers with a redirect), previews and logs
 read the file from the storage link instead, which works only if the
 storage allows cross-origin reads; otherwise the page asks you to
 download the file. Logs from the storage are shown only up to 2 MiB,
-and of those only the end. Outputs named in any other way (e.g. `s3://` URIs) are
-shown with their titles, descriptions and URIs only, and a service whose
-route answers downloads only with a redirect gets the message that it
-offers no download links.
+and of those only the end. Outputs named in any other way (e.g.
+`s3://` URIs) are shown with their titles, descriptions and URIs only,
+and a service whose route answers downloads only with a redirect gets
+the message that it offers no download links.
 
 ## Privacy
 

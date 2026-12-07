@@ -31,11 +31,11 @@ Krini reads run logs and previews of output files through the inline
 mode of a WES service's run-files route (see [Run files of WES
 services](deployment.md#run-files-of-wes-services)), and asks for the
 end of logs with a `Range` header. WES services with a run-files route
-should allow `Range` and expose `Content-Disposition` and `Content-Range`
-in their CORS settings (see [CORS
-configuration](deployment.md#cors-configuration)); without the inline
-mode, previews and logs work only as before, if the storage allows
-Krini's origin.
+should allow `Range` and expose `Content-Range` in their CORS
+settings (see [CORS configuration](deployment.md#cors-configuration));
+without `Range`, logs above 2 MiB (or the route's limit) aren't shown.
+Without the inline mode, previews and logs work only as before, if the
+storage allows Krini's origin, and logs only up to 2 MiB.
 
 Krini no longer needs sticky sessions for more than one replica: it
 records refresh tokens that the provider rejected in a cookie

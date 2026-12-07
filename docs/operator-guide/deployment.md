@@ -264,9 +264,10 @@ The browser sends the user's access token to the selected service, in an
 ### Run files of WES services
 
 Krini shows the logs and output files of a run that a WES service names
-by a run-files route of its own API, `GET <base>/runs/{run_id}/files/{key}`,
-with the same authentication and ownership checks as the run. For all of
-it to work in the browser, the route needs two modes:
+by a run-files route of its own API,
+`GET <base>/runs/{run_id}/files/{key}`, with the same authentication and
+ownership checks as the run. For all of it to work in the browser, the
+route needs two modes:
 
 - **JSON mode** (`Accept: application/json`): an answer
   `{"url": ..., "expires_at": ...}` with a short-lived `https` link to the
@@ -279,7 +280,8 @@ it to work in the browser, the route needs two modes:
   logs. Krini asks for the last 64 KiB (and one byte) of logs; a `416`
   for that range means an empty log. If that request doesn't get
   through (e.g. CORS settings without `Range`), Krini asks once more
-  without `Range`. Send the files as downloads that a browser doesn't
+  without `Range` and then shows logs only up to 2 MiB (and the
+  route's limit). Send the files as downloads that a browser doesn't
   render: `Content-Type: application/octet-stream`,
   `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`,
   and best `Content-Security-Policy: sandbox; default-src 'none'`.
@@ -327,8 +329,9 @@ Access-Control-Allow-Methods: GET, POST, OPTIONS
 Access-Control-Allow-Headers: Authorization, Content-Type, Range
 ```
 
-WES services with a run-files route also expose `Content-Range` (for
-the note on the end of a long log) and `Content-Disposition` to Krini:
+WES services with a run-files route also expose `Content-Range` to
+Krini (for the end of a long log); exposing `Content-Disposition` too
+is optional (Krini doesn't read it now):
 
 ```text
 Access-Control-Expose-Headers: Content-Disposition, Content-Range

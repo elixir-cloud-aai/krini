@@ -82,20 +82,29 @@ function contentRange(
  * The end is read with one byte more than `LOG_TAIL_BYTES`: if that byte
  * is a line break, the end starts with a full line; else its first line
  * is cut and dropped.
- * @param bytes The bytes read, from `start` on
- * @param start Where they start in the log
- * @param size Size of the whole log
+ * @param bytes The bytes read
+ * @param partial Whether they start after the log's start (a partial
+ *   answer whose range is unknown counts as one)
+ * @param size Size of the whole log, if known
  * @returns The log, or its end after a note that says so
  */
-function tailOf(bytes: Uint8Array, start: number, size: number): string {
+function tailOf(
+    bytes: Uint8Array,
+    partial: boolean,
+    size: number | null,
+): string {
     const decoder = new TextDecoder();
-    if (start === 0 && bytes.length <= LOG_TAIL_BYTES + 1)
+    if (!partial && bytes.length <= LOG_TAIL_BYTES + 1)
         return decoder.decode(bytes);
     const text = decoder.decode(
         bytes.subarray(Math.max(0, bytes.length - LOG_TAIL_BYTES - 1)),
     );
     const from = text.startsWith("\n") ? 1 : text.indexOf("\n") + 1;
-    return `[Only the end of the log is shown: the log has ${size} bytes.]\n${text.slice(from)}`;
+    const note =
+        size === null
+            ? "[Only the end of the log is shown.]"
+            : `[Only the end of the log is shown: the log has ${size} bytes.]`;
+    return `${note}\n${text.slice(from)}`;
 }
 
 /**
@@ -331,9 +340,14 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         if (response.status === 413)
             throw new Error("the log is too large to show");
         if (!response.ok) throw new RunFilesHttpError(response.status);
+        // a partial answer whose range the browser doesn't see (CORS
+        // settings that don't expose `Content-Range`) is a tail, too
         const range =
             response.status === 206
-                ? contentRange(response.headers.get("Content-Range"))
+                ? (contentRange(response.headers.get("Content-Range")) ?? {
+                      start: null,
+                      size: null,
+                  })
                 : null;
         return this.logText(response, signal, "the service", range);
     }
@@ -350,7 +364,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         response: Response,
         signal: AbortSignal | undefined,
         sender: string,
-        range: { start: number; size: number } | null = null,
+        range: { start: number | null; size: number | null } | null = null,
     ): Promise<string> {
         const limit = deadline(signal);
         let bytes: Uint8Array;
@@ -368,7 +382,9 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         } finally {
             limit.release();
         }
-        return tailOf(bytes, range?.start ?? 0, range?.size ?? bytes.length);
+        return range === null
+            ? tailOf(bytes, false, bytes.length)
+            : tailOf(bytes, range.start !== 0, range.size);
     }
 
     /**
