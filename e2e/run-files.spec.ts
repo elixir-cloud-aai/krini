@@ -195,13 +195,15 @@ test.describe("members", () => {
             remote.push(route.request().url());
             return route.abort();
         });
-        // what the browser says, e.g. that a policy refused a resource;
-        // the frame's policy refuses the remote resources on purpose, which
-        // the fixture reports (where the frame runs its script) before
-        // this listener runs
-        const console: string[] = [];
+        // what the browser says, e.g. that a policy refused a resource.
+        // The frame's policy refuses the remote resources on purpose; where
+        // the frame runs the fixture's script (Firefox), the fixture
+        // reports each refusal from the same console message, by a
+        // listener added before this one, so this one forgives it at once
+        // (refusals can come after the test's last step)
+        const consoleMessages: string[] = [];
         page.on("console", (message) => {
-            console.push(message.text());
+            consoleMessages.push(message.text());
             forgiveProblems(problems, (problem) =>
                 problem.includes(remoteOrigin),
             );
@@ -235,16 +237,30 @@ test.describe("members", () => {
                     ),
             )
             .toBe(1);
-        // wait until the browser has decided on the remote images: the
-        // frame's policy refused them (the browser says so on the console,
-        // and the fixture reports it where the frame runs its script), or
-        // they were requested
-        for (const name of ["image.png", "background.png"])
+        // wait until the browser has decided on each remote resource: the
+        // frame's policy refused it (the browser says so on the console),
+        // or it was requested. Connections without a request (preconnect,
+        // DNS prefetch) are out of this test's sight: no policy covers
+        // them, and Playwright's browsers make none. The nested frame isn't
+        // waited for: Chromium names only its origin when it refuses it
+        for (const name of [
+            "image.png",
+            "srcset.png",
+            "source.png",
+            "input.png",
+            "poster.png",
+            "background.png",
+            "style.css",
+            "font.woff2",
+            "prefetch.png",
+        ])
             await expect
-                .poll(() =>
-                    [...console, ...problems, ...remote].some((entry) =>
-                        entry.includes(`${remoteOrigin}/${name}`),
-                    ),
+                .poll(
+                    () =>
+                        [...consoleMessages, ...remote].some((entry) =>
+                            entry.includes(`${remoteOrigin}/${name}`),
+                        ),
+                    { message: `a verdict on ${name}` },
                 )
                 .toBe(true);
         expect(remote).toEqual([]);

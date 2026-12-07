@@ -13,8 +13,8 @@ const mockHttpsPort = 8444;
 const appURL = `http://localhost:${appPort}`;
 const mockURL = `http://127.0.0.1:${mockHttpPort}`;
 
-/** Origin of the remote resources that the mock WES service's HTML
- * reports name (`outputs/remote.html`): the tests route it, so nothing
+/** Origin of the remote resources of the mock WES service's report
+ * (`remoteReport` in `mock/server.ts`): the tests route it, so nothing
  * goes to the network */
 const remoteOrigin = "https://images.example.org";
 
