@@ -443,8 +443,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         url.searchParams.set("inline", "1");
         const headers = new Headers();
         if (range) headers.set("Range", range);
-        const token = await this.getToken();
-        if (token) headers.set("Authorization", `Bearer ${token}`);
+        await this.authorize(headers, limited, signal);
         try {
             return await this.fetch(url.href, {
                 headers,
@@ -464,6 +463,42 @@ export class RunFilesOutputProvider implements WesOutputProvider {
             );
             throw new Unreachable("the service can't be reached");
         }
+    }
+
+    /**
+     * Add the user's token to a request, within its deadline
+     * @param headers Headers of the request
+     * @param limited The request's signal, from `deadline`
+     * @param signal The caller's signal, if any
+     * @throws Error The caller's abort, a timeout, or the token source's
+     *   error
+     */
+    private async authorize(
+        headers: Headers,
+        limited: AbortSignal,
+        signal?: AbortSignal,
+    ): Promise<void> {
+        let token: string;
+        try {
+            // the token source may not answer: the deadline still holds
+            token = await new Promise<string>((resolve, reject) => {
+                const stop = () => reject(limited.reason);
+                if (limited.aborted) return stop();
+                limited.addEventListener("abort", stop, { once: true });
+                this.getToken()
+                    .then(resolve, reject)
+                    .finally(() => limited.removeEventListener("abort", stop));
+            });
+        } catch (err) {
+            rethrowAbort(
+                err,
+                signal,
+                limited,
+                "the login session didn't answer in time",
+            );
+            throw err;
+        }
+        if (token) headers.set("Authorization", `Bearer ${token}`);
     }
 
     /**
@@ -497,10 +532,9 @@ export class RunFilesOutputProvider implements WesOutputProvider {
     private async link(uri: string, signal?: AbortSignal): Promise<string> {
         this.check(uri);
         const headers = new Headers({ Accept: "application/json" });
-        const token = await this.getToken();
-        if (token) headers.set("Authorization", `Bearer ${token}`);
         const limit = deadline(signal);
         try {
+            await this.authorize(headers, limit.signal, signal);
             return await this.ask(uri, headers, limit.signal, signal);
         } finally {
             // the link is there: nothing of this request is left to abort
@@ -532,7 +566,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         }
         if (isRedirect(response))
             throw new Error("the service offers no download links (JSON mode)");
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) throw new RunFilesHttpError(response.status);
         const body: unknown = await response.json().catch((err) => {
             rethrowAbort(err, signal, limited, late);
             return null;

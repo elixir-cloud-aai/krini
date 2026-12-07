@@ -163,9 +163,11 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
     });
 
     it("reports the status of a failed request", async () => {
-        await expect(
-            provider(fetcher(json({}, 404))).getDownloadUrl(file),
-        ).rejects.toThrow("HTTP 404");
+        const error = await provider(fetcher(json({}, 404)))
+            .getDownloadUrl(file)
+            .catch((err: unknown) => err);
+        expect(error).toBeInstanceOf(RunFilesHttpError);
+        expect(error).toMatchObject({ status: 404, message: "HTTP 404" });
     });
 
     it("reports a network error", async () => {
@@ -745,6 +747,61 @@ describe("RunFilesOutputProvider.readLog", () => {
             "this output isn't a file of the run that Krini can fetch",
         );
         expect(fetch).not.toHaveBeenCalled();
+    });
+});
+
+describe("RunFilesOutputProvider token deadlines", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    /** A token source that never answers */
+    const stalled = () => new Promise<string>(() => undefined);
+
+    it.each([
+        ["a preview", (p: RunFilesOutputProvider) => p.fetchOutput(file)],
+        ["a log", (p: RunFilesOutputProvider) => p.readLog(file)],
+        [
+            "a download link",
+            (p: RunFilesOutputProvider) => p.getDownloadUrl(file),
+        ],
+    ])("gives up on a token that doesn't come for %s", async (_, call) => {
+        const fetch = fetcher(json({}));
+        const error = call(
+            new RunFilesOutputProvider(base, stalled, fetch),
+        ).then(
+            () => "",
+            (err: unknown) => (err as Error).message,
+        );
+        await vi.advanceTimersByTimeAsync(RUN_FILES_TIMEOUT_MS);
+        expect(await error).toBe("the login session didn't answer in time");
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("passes a caller's abort on while it waits for the token", async () => {
+        const caller = new AbortController();
+        const fetch = fetcher(json({}));
+        const log = new RunFilesOutputProvider(base, stalled, fetch).readLog(
+            file,
+            { signal: caller.signal },
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        caller.abort("bye");
+        await expect(log).rejects.toBe("bye");
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("passes the token source's error on", async () => {
+        const broken = new Error("no session");
+        const fetch = fetcher(json({}));
+        await expect(
+            new RunFilesOutputProvider(
+                base,
+                async () => {
+                    throw broken;
+                },
+                fetch,
+            ).readLog(file),
+        ).rejects.toBe(broken);
     });
 });
 
