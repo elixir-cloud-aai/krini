@@ -77,6 +77,21 @@ describe("proxy", () => {
         );
     });
 
+    it("allows images from no other origin without providers", () => {
+        for (const value of [undefined, "not json"]) {
+            vi.stubEnv("LOGIN_PROVIDERS", value);
+
+            const policy =
+                proxy(
+                    new NextRequest("http://localhost:3000/auth/login"),
+                ).headers.get("Content-Security-Policy") ?? "";
+
+            expect(policy, String(value)).toContain(
+                "img-src 'self' data: blob:;",
+            );
+        }
+    });
+
     it("passes the nonce on to the rendering", () => {
         const response = proxy(
             new NextRequest("http://localhost:3000/dashboard"),
