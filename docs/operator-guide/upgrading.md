@@ -53,6 +53,13 @@ other public host names on purpose, set `REDIRECT_TO_APP_ORIGIN=false`
 they are. A proxy in front of Krini must pass on the `Host` header of the
 browser's request.
 
+Krini's Content Security Policy no longer allows images from any `https`
+origin, only from the origins of the login providers' logos (see
+[Security headers](deployment.md#security-headers)), so that previews of
+HTML reports load no remote images. A page or component that shows
+images from another site would need that site's origin; Krini itself
+shows none.
+
 ## From the branch images to 0.1.0
 
 Deployments that pull `krini:staging`, `krini:dev` or a `sha-<commit>`

@@ -147,8 +147,8 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
   are shown only in a sandboxed frame, in which none of their scripts
   run, and with their inline content only: their inline styles and
   images embedded as `data:` URLs. Images, style sheets, fonts and frames
-  from other sites aren't loaded, so these sites don't learn that you
-  opened the report; download the report to see it in full. A file above
+  from other sites aren't loaded; download the report to see it in
+  full. A file above
   the service's size limit for the inline mode isn't previewed: the page
   asks you to download it instead.
 - **Logs** on the run-files route, in the **Run Log** and **Task Logs**
