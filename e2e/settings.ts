@@ -68,6 +68,10 @@ type WesRequest = {
     authorization: string | null;
     /** Fields of a run request */
     fields?: Record<string, string>;
+    /** Query of a request of the run-files route, e.g. `?inline=1` */
+    query?: string;
+    /** `Range` of a request of the run-files route */
+    range?: string | null;
 };
 
 /** How the mock provider answers refresh token grants; empty: normally */

@@ -261,6 +261,37 @@ The browser sends the user's access token to the selected service, in an
   [Registering Krini with a login
   provider](login.md#registering-krini-with-a-login-provider)).
 
+### Run files of WES services
+
+Krini shows the logs and output files of a run that a WES service names
+by a run-files route of its own API, `GET <base>/runs/{run_id}/files/{key}`,
+with the same authentication and ownership checks as the run. For all of
+it to work in the browser, the route needs two modes:
+
+- **JSON mode** (`Accept: application/json`): an answer
+  `{"url": ..., "expires_at": ...}` with a short-lived `https` link to the
+  file in the storage, for downloads. The link must make the browser save
+  the file (`Content-Disposition: attachment`), e.g. by the
+  `response-content-disposition` parameter of a presigned S3 URL.
+- **Inline mode** (`?inline=1`): the file itself (`200`) or one byte
+  range of it (`206` with `Content-Range`, for `Range: bytes=-<n>`, the
+  end of a log), up to a size limit (`413` above it), for previews and
+  logs. Krini asks for the last 64 KiB of logs; a `416` for that range
+  means an empty log. Send the files as downloads that a browser doesn't
+  render: `Content-Type: application/octet-stream`,
+  `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`,
+  and best `Content-Security-Policy: sandbox; default-src 'none'`.
+
+Conquest has both modes, the inline mode from
+[conquest#23](https://github.com/elixir-cloud-aai/conquest/pull/23) on:
+deploy a version that includes it. Without the inline mode (the route
+answers with a redirect to the storage), Krini reads previews and logs
+from the storage link, which works only if the storage allows Krini's
+origin in its own CORS settings; downloads work either way. Krini never
+sends the token to the storage, and shows HTML files only in a sandboxed
+frame (`sandbox=""`), whose content inherits Krini's Content Security
+Policy.
+
 ## CORS configuration
 
 The browser calls the TES and WES services, and their gateways, directly
@@ -280,7 +311,9 @@ to the services. Krini's requests use only `GET` and `POST`:
   `POST /tasks/{id}:cancel`
 - WES: `GET /service-info`, `GET /runs`, `GET /runs/{id}`,
   `GET /runs/{id}/status`, `POST /runs` (multipart form data),
-  `POST /runs/{id}/cancel`
+  `POST /runs/{id}/cancel`, and on services with a run-files route
+  `GET /runs/{id}/files/{key}`, with a `Range` header for logs (see [Run
+  files of WES services](#run-files-of-wes-services))
 
 The services must answer the preflight requests with these headers, and
 all other responses, errors such as `401` included, at least with
@@ -289,7 +322,14 @@ all other responses, errors such as `401` included, at least with
 ```text
 Access-Control-Allow-Origin: https://krini.example.org
 Access-Control-Allow-Methods: GET, POST, OPTIONS
-Access-Control-Allow-Headers: Authorization, Content-Type
+Access-Control-Allow-Headers: Authorization, Content-Type, Range
+```
+
+WES services with a run-files route also expose `Content-Range` (for
+the note on the end of a long log) and `Content-Disposition` to Krini:
+
+```text
+Access-Control-Expose-Headers: Content-Disposition, Content-Range
 ```
 
 Use Krini's exact origin, without a trailing slash. Krini doesn't need
@@ -307,11 +347,12 @@ location / {
     if ($request_method = 'OPTIONS') {
         add_header 'Access-Control-Allow-Origin' 'https://krini.example.org' always;
         add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
-        add_header 'Access-Control-Allow-Headers' 'Authorization, Content-Type' always;
+        add_header 'Access-Control-Allow-Headers' 'Authorization, Content-Type, Range' always;
         add_header 'Access-Control-Max-Age' '600' always;
         return 204;
     }
     add_header 'Access-Control-Allow-Origin' 'https://krini.example.org' always;
+    add_header 'Access-Control-Expose-Headers' 'Content-Disposition, Content-Range' always;
 
     proxy_pass http://backend;
 }
@@ -327,7 +368,8 @@ CORS(
     app,
     origins=["https://krini.example.org"],
     methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "Range"],
+    expose_headers=["Content-Disposition", "Content-Range"],
 )
 ```
 
@@ -483,7 +525,10 @@ form-action 'self'; frame-ancestors 'none'
   [Login](login.md#login-providers)).
 - **Styles** may be inline, as React and the Cloud Components set them at
   runtime.
-- **Frames:** no site may embed Krini (`frame-ancestors 'none'`).
+- **Frames:** no site may embed Krini (`frame-ancestors 'none'`). Krini
+  embeds no other site either: previews of HTML reports are `srcdoc`
+  frames with `sandbox=""` (no scripts, an opaque origin), which
+  `default-src 'self'` allows and whose content inherits this policy.
 - **Development:** `next dev` adds `'unsafe-eval'` to `script-src` (for its
   error overlay) and `ws:` `wss:` to `connect-src` (for its hot reload).
   Production builds don't.

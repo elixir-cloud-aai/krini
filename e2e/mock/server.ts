@@ -185,8 +185,92 @@ type MockRun = {
     state: string;
     request?: Record<string, unknown>;
     outputs?: unknown;
+    run_log?: Record<string, unknown>;
 };
 const runs: MockRun[] = [];
+
+/** Size limit of the inline mode of the run-files route */
+const inlineMaxBytes = 2 * 1024 * 1024;
+
+/**
+ * The content of a file of a run, for the run-files route
+ *
+ * HTML for `.html` keys; numbered lines (about 200 KiB) for
+ * `logs/long.log`; a file above the inline mode's limit for
+ * `outputs/huge.txt`; else a line that names the file.
+ * @param runId ID of the run
+ * @param key Key of the file
+ * @returns The content
+ */
+function runFile(runId: string, key: string): Buffer {
+    if (key.endsWith(".html"))
+        return Buffer.from(
+            `<!doctype html><html><body><h1>Report of ${runId}</h1></body></html>\n`,
+        );
+    if (key === "logs/long.log")
+        return Buffer.from(
+            Array.from({ length: 20_000 }, (_, i) => `line ${i + 1}\n`).join(
+                "",
+            ),
+        );
+    if (key === "outputs/huge.txt")
+        return Buffer.alloc(inlineMaxBytes + 1, "x");
+    return Buffer.from(`stored ${runId}/${key}\n`);
+}
+
+/**
+ * Answer the inline mode of the run-files route (Conquest's): the file,
+ * or one range of it, as a download, up to a size limit
+ * @param req The request
+ * @param res The response
+ * @param content The file
+ * @param cors Headers of CORS
+ */
+function sendInline(
+    req: IncomingMessage,
+    res: ServerResponse,
+    content: Buffer,
+    cors: Record<string, string>,
+) {
+    const headers = {
+        ...cors,
+        "Content-Type": "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "Content-Disposition": "attachment",
+        "Cache-Control": "no-store",
+        "Accept-Ranges": "bytes",
+    };
+    const size = content.length;
+    let start = 0;
+    let end = size - 1;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+    if (range && (range[1] || range[2])) {
+        if (range[1]) {
+            start = Number(range[1]);
+            end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+        } else {
+            start = Math.max(0, size - Number(range[2]));
+        }
+        if (start >= size || (!range[1] && Number(range[2]) === 0)) {
+            res.writeHead(416, {
+                ...headers,
+                "Content-Range": `bytes */${size}`,
+            });
+            return res.end();
+        }
+    }
+    const body = content.subarray(start, end + 1);
+    if (body.length > inlineMaxBytes) {
+        res.writeHead(413, cors);
+        return res.end();
+    }
+    res.writeHead(range ? 206 : 200, {
+        ...headers,
+        ...(range && { "Content-Range": `bytes ${start}-${end}/${size}` }),
+    });
+    return res.end(body);
+}
 /** Requests that the WES service received, for the tests */
 const requests: WesRequest[] = [];
 /** Tasks that the TES service accepted */
@@ -531,8 +615,9 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? "/", wesUrl);
     const cors = {
         "Access-Control-Allow-Origin": appOrigin,
-        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, Range",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Expose-Headers": "Content-Disposition, Content-Range",
         Vary: "Origin",
     };
     if (req.method === "OPTIONS") return send(res, 204, undefined, cors);
@@ -645,14 +730,20 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         return send(res, 200, { run_id: run.run_id }, cors);
     }
 
-    // the run-files route (Conquest's): a link to the file in the storage,
-    // as JSON with `Accept: application/json`, else a redirect
+    // the run-files route (Conquest's): the file itself with
+    // `?inline=1`; a link to the file in the storage, as JSON with
+    // `Accept: application/json`; else a redirect
     const file = /^\/runs\/([^/]+)\/files\/(.+)$/.exec(path);
     if (
         req.method === "GET" &&
         file &&
         runs.some((val) => val.run_id === file[1])
     ) {
+        const last = requests[requests.length - 1];
+        last.query = url.search;
+        last.range = req.headers.range ?? null;
+        if (url.searchParams.get("inline") === "1")
+            return sendInline(req, res, runFile(file[1], file[2]), cors);
         const link = `https://127.0.0.1:${httpsPort}${storagePrefix}${file[1]}/${file[2]}?X-Amz-Signature=mock`;
         if (!(req.headers.accept ?? "").includes("application/json")) {
             res.writeHead(302, { Location: link, ...cors });
@@ -679,6 +770,7 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
                 state: run.state,
                 request: run.request ?? {},
                 ...(run.outputs === undefined ? {} : { outputs: run.outputs }),
+                ...(run.run_log === undefined ? {} : { run_log: run.run_log }),
             },
             cors,
         );

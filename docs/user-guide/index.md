@@ -132,19 +132,39 @@ of runs that didn't complete are marked as partial.
 The tags only help Krini find the schema; they aren't checked, and you
 can change them on runs you start yourself.
 
-Output files can be downloaded when the WES service names them by a
-run-files route of its own API, `runs/{run_id}/files/{key}` below its
-base URL (Conquest does). Krini asks that route, with your token and
-`Accept: application/json`, for a short-lived link to the file in the
-storage (an answer `{"url": ..., "expires_at": ...}`), and your browser
-downloads the file from that link. Previews of tables and reports read
-the file from the same link, so they work only if the storage allows
-cross-origin reads; otherwise the page asks you to download the file.
+### Run files: logs, previews and downloads
+
+A WES service can name a run's logs and output files by a run-files
+route of its own API, `runs/{run_id}/files/{key}` below its base URL
+(Conquest does). Krini reads these files with your token:
+
+- **Downloads:** Krini asks the route, with `Accept: application/json`,
+  for a short-lived link to the file in the storage (an answer
+  `{"url": ..., "expires_at": ...}`), and your browser downloads the
+  file from that link.
+- **Previews** of tables and HTML reports read the file from the
+  route's inline mode (`?inline=1`), which sends the file itself. Reports
+  are shown only in a sandboxed frame, in which none of their scripts
+  run. A file above the service's size limit for the inline mode isn't
+  previewed: the page asks you to download it instead.
+- **Logs** in the **Run Log** and **Task Logs** tabs are read from the
+  inline mode too, but only their last 64 KiB: a longer log starts with
+  a note that only its end is shown. A log that a running run hasn't
+  written yet may show an error (`HTTP 404`) until the run has ended.
+- **Files in task system logs:** URLs of the run-files route in a task's
+  system logs (e.g. a task's provenance JSON) can be viewed and
+  downloaded the same way, once the run element of the Cloud Components
+  offers them (planned).
+
 The service and the storage each have 30 seconds to start answering
-(reading a large file for a preview may take longer). Outputs named in
-any other way (e.g. `s3://` URIs) are shown with their titles,
-descriptions and URIs only, and a service whose route answers only with
-a redirect gets the message that it offers no download links.
+(reading a large file for a preview may take longer). If the service has
+no inline mode (its route answers with a redirect), previews and logs
+read the file from the storage link instead, which works only if the
+storage allows cross-origin reads; otherwise the page asks you to
+download the file. Outputs named in any other way (e.g. `s3://` URIs) are
+shown with their titles, descriptions and URIs only, and a service whose
+route answers downloads only with a redirect gets the message that it
+offers no download links.
 
 ## Privacy
 
