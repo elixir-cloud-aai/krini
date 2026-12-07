@@ -1,9 +1,12 @@
 "use client";
+import { RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
 import { RunFilesOutputProvider } from "@/lib/run-files";
+import { RUN_REFRESH_MS, refreshesRun } from "@/lib/run-refresh";
 import {
     provenanceFromTags,
     type RunSchema,
@@ -76,6 +79,41 @@ function useRunSchema() {
     return { runSchema, onRunLog };
 }
 
+/** The run element's method that loads the run again, in place */
+type RefreshableRun = Element & { refresh?: () => Promise<void> };
+
+/**
+ * Load the run of the run element again: on a timer while the run hasn't
+ * ended, and on request (the Refresh button)
+ * @returns A ref for the element's container, the handler of
+ *   `ecc-run-log-changed` and the function that loads the run again
+ */
+function useRunRefresh() {
+    const container = useRef<HTMLDivElement>(null);
+    const [state, setState] = useState<unknown>(undefined);
+
+    const refresh = useCallback(() => {
+        const element = container.current?.querySelector(
+            "ecc-client-ga4gh-wes-run",
+        ) as RefreshableRun | null | undefined;
+        // the element shows why a refresh failed
+        element?.refresh?.().catch(() => undefined);
+    }, []);
+
+    const onRunLog = useCallback((event: Event) => {
+        const { runLog } = (event as CustomEvent<{ runLog?: unknown }>).detail;
+        setState((runLog as { state?: unknown } | null)?.state);
+    }, []);
+
+    useEffect(() => {
+        if (!refreshesRun(state)) return;
+        const timer = setInterval(refresh, RUN_REFRESH_MS);
+        return () => clearInterval(timer);
+    }, [state, refresh]);
+
+    return { container, onRunLog, refresh };
+}
+
 /**
  * One run of one service, with the schema state of that run: keyed by
  * both, so another run starts without the previous run's schema
@@ -93,18 +131,43 @@ function RunView({
     outputProvider?: RunFilesOutputProvider;
 }) {
     const { runSchema, onRunLog } = useRunSchema();
+    const refresher = useRunRefresh();
+    const onRunLogChanged = useCallback(
+        (event: Event) => {
+            onRunLog(event);
+            refresher.onRunLog(event);
+        },
+        [onRunLog, refresher.onRunLog],
+    );
     return (
         <>
-            <RunSchemaNotice runSchema={runSchema} />
-            <ECCClientGa4ghWesRun
-                provider={provider}
-                runId={runId}
-                onEccRunLogChanged={onRunLog}
-                outputProvider={outputProvider}
-                ioSchema={
-                    runSchema.state === "loaded" ? runSchema.schema : undefined
-                }
-            />
+            <div className="flex items-start justify-between gap-2">
+                <RunSchemaNotice runSchema={runSchema} />
+                {/* runs that haven't ended are also loaded again on a
+                timer (`RUN_REFRESH_MS`) */}
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto"
+                    onClick={refresher.refresh}
+                >
+                    <RefreshCw />
+                    Refresh
+                </Button>
+            </div>
+            <div ref={refresher.container}>
+                <ECCClientGa4ghWesRun
+                    provider={provider}
+                    runId={runId}
+                    onEccRunLogChanged={onRunLogChanged}
+                    outputProvider={outputProvider}
+                    ioSchema={
+                        runSchema.state === "loaded"
+                            ? runSchema.schema
+                            : undefined
+                    }
+                />
+            </div>
         </>
     );
 }

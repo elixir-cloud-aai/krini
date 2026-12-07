@@ -412,20 +412,40 @@ describe("RunFilesOutputProvider.fetchOutput, without the inline mode", () => {
 const inlineUrl = `${file}?inline=1`;
 
 describe("RunFilesOutputProvider.accepts", () => {
-    it("accepts the files of the service's run-files route", () => {
+    const run = { runId: "r1" };
+
+    it("accepts the files of the run on the service's run-files route", () => {
         const files = provider(fetcher(json({})));
-        expect(files.accepts(file)).toBe(true);
-        expect(files.accepts(`${file}?versionId=2`)).toBe(true);
+        expect(files.accepts(file, run)).toBe(true);
+        expect(files.accepts(`${file}?versionId=2`, run)).toBe(true);
+    });
+
+    it("accepts a run ID that the URL encodes", () => {
+        const files = provider(fetcher(json({})));
+        expect(
+            files.accepts(`${base}/runs/a%20b/files/logs/x`, { runId: "a b" }),
+        ).toBe(true);
     });
 
     it.each([
         ["an s3 URI", "s3://bucket/run/outputs/counts.tsv"],
         ["another host", file.replace("wes.example.org", "other.example.org")],
         ["another route", `${base}/runs/r1`],
+        ["another run", file.replace("/runs/r1/", "/runs/r2/")],
+        [
+            "a run ID that doesn't decode",
+            file.replace("/runs/r1/", "/runs/%E0%A4%A/"),
+        ],
         ["plain http", file.replace("https:", "http:")],
         ["no URL", "counts.tsv"],
     ])("refuses %s", (_, uri) => {
-        expect(provider(fetcher(json({}))).accepts(uri)).toBe(false);
+        expect(provider(fetcher(json({}))).accepts(uri, run)).toBe(false);
+    });
+
+    it("refuses files when no run is shown", () => {
+        expect(provider(fetcher(json({}))).accepts(file, { runId: "" })).toBe(
+            false,
+        );
     });
 });
 

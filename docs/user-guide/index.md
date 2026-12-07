@@ -150,8 +150,18 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
 - **Logs** on the run-files route, in the **Run Log** and **Task Logs**
   tabs, are read from the inline mode too, but only their last 64 KiB: a
   longer log starts with a note that only its end is shown, with the
-  log's size. A log that a running run hasn't written yet may show an
-  error (`HTTP 404`) until the run has ended.
+  log's size. A log that a running run hasn't written yet shows as "Log
+  not available yet" until the run has ended.
+- **Files in task system logs:** URLs of the run's own files on the
+  run-files route in a task's system logs (e.g. the task's provenance
+  JSON) get **View** and **Download** buttons in the **Task Logs** tab;
+  **View** reads the file from the inline mode, **Download** through a
+  link as for outputs. URLs of other runs or services aren't offered.
+
+While a run hasn't ended (its state isn't `COMPLETE`, `EXECUTOR_ERROR`,
+`SYSTEM_ERROR`, `CANCELED` or `PREEMPTED`), Krini loads it again every
+15 seconds: its state, its tasks and the logs that weren't there yet.
+**Refresh** above the run loads it again at once.
 
 The service and the storage each have 30 seconds to start answering
 (reading a large file for a preview may take longer). If the service has

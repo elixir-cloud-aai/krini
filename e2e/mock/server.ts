@@ -186,8 +186,17 @@ type MockRun = {
     request?: Record<string, unknown>;
     outputs?: unknown;
     run_log?: Record<string, unknown>;
+    task_logs?: Record<string, unknown>[];
 };
 const runs: MockRun[] = [];
+/** States in which a run has ended: before, its logs aren't there yet */
+const finalStates = [
+    "COMPLETE",
+    "EXECUTOR_ERROR",
+    "SYSTEM_ERROR",
+    "CANCELED",
+    "PREEMPTED",
+];
 
 /** Size limit of the inline mode of the run-files route */
 const inlineMaxBytes = 2 * 1024 * 1024;
@@ -195,7 +204,7 @@ const inlineMaxBytes = 2 * 1024 * 1024;
 /**
  * The content of a file of a run, for the run-files route
  *
- * HTML for `.html` keys; numbered lines (about 200 KiB) for
+ * HTML for `.html` keys; JSON for `.json` keys; numbered lines (about 200 KiB) for
  * `logs/long.log`; a file above the inline mode's limit for
  * keys with `huge` (e.g. `outputs/huge.html`); else a line that names
  * the file.
@@ -205,6 +214,8 @@ const inlineMaxBytes = 2 * 1024 * 1024;
  */
 function runFile(runId: string, key: string): Buffer {
     if (key.includes("huge")) return Buffer.alloc(inlineMaxBytes + 1, "x");
+    if (key.endsWith(".json"))
+        return Buffer.from(`{"run": "${runId}", "key": "${key}"}\n`);
     if (key.endsWith(".html"))
         return Buffer.from(
             `<!doctype html><html><body><h1>Report of ${runId}</h1></body></html>\n`,
@@ -461,10 +472,13 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET" && url.pathname === "/mock/tes-requests")
         return send(res, 200, tesRequests);
 
-    // a run as the WES service would report it, e.g. a finished one
+    // a run as the WES service would report it, e.g. a finished one; a
+    // run with the ID of another replaces it (e.g. once it has ended)
     if (req.method === "POST" && url.pathname === "/mock/runs") {
         const run = JSON.parse(await bodyOf(req)) as MockRun;
-        runs.push(run);
+        const index = runs.findIndex((val) => val.run_id === run.run_id);
+        if (index < 0) runs.push(run);
+        else runs[index] = run;
         return send(res, 201, run);
     }
 
@@ -742,6 +756,10 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
     ) {
         request.query = url.search;
         request.range = req.headers.range ?? null;
+        const state = runs.find((val) => val.run_id === file[1])?.state;
+        // the logs of a run that hasn't ended aren't there yet
+        if (file[2].startsWith("logs/") && !finalStates.includes(state ?? ""))
+            return send(res, 404, { msg: "not found", status_code: 404 }, cors);
         if (url.searchParams.get("inline") === "1")
             return sendInline(req, res, runFile(file[1], file[2]), cors);
         const link = `https://127.0.0.1:${httpsPort}${storagePrefix}${file[1]}/${file[2]}?X-Amz-Signature=mock`;
@@ -771,6 +789,9 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
                 request: run.request ?? {},
                 ...(run.outputs === undefined ? {} : { outputs: run.outputs }),
                 ...(run.run_log === undefined ? {} : { run_log: run.run_log }),
+                ...(run.task_logs === undefined
+                    ? {}
+                    : { task_logs: run.task_logs }),
             },
             cors,
         );

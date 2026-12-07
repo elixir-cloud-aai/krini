@@ -246,15 +246,16 @@ export class RunFilesOutputProvider implements WesOutputProvider {
     }
 
     /**
-     * Whether the Cloud Components may offer a file for viewing and
-     * downloading, e.g. a URL in a task's system logs (the optional
-     * `WesOutputProvider.accepts` of cloud-components#622; older Cloud
-     * Components don't call it)
+     * Whether the Cloud Components may offer a file that a run names
+     * outside its outputs for viewing and downloading, e.g. a URL in a
+     * task's system logs (`WesOutputProvider.accepts`)
      * @param uri URL of the file
-     * @returns Whether it is a file on this service's run-files route
+     * @param context `runId`: the run whose logs name the file
+     * @returns Whether it is a file of that run on this service's
+     *   run-files route
      */
-    accepts(uri: string): boolean {
-        return this.isRunFile(uri);
+    accepts(uri: string, context: { runId: string }): boolean {
+        return this.isRunFile(uri, context.runId);
     }
 
     /**
@@ -513,8 +514,13 @@ export class RunFilesOutputProvider implements WesOutputProvider {
             );
     }
 
-    /** Whether `uri` is a file on this service's run-files route */
-    private isRunFile(uri: string): boolean {
+    /**
+     * Whether `uri` is a file on this service's run-files route
+     * @param uri The URI
+     * @param runId If given, the run that the file must belong to
+     * @returns Whether it is one
+     */
+    isRunFile(uri: string, runId?: string): boolean {
         if (!URL.canParse(uri)) return false;
         const url = new URL(uri);
         if (url.protocol !== "https:" || url.username || url.password)
@@ -523,10 +529,15 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         // without its trailing slash: "" for a service at the origin's root
         const basePath = this.base.pathname.replace(/\/+$/, "");
         const rest = url.pathname.slice(basePath.length);
-        return (
-            url.pathname.startsWith(basePath) &&
-            /^\/runs\/[^/]+\/files\/[^/]/.test(rest)
-        );
+        const match = /^\/runs\/([^/]+)\/files\/[^/]/.exec(rest);
+        if (!url.pathname.startsWith(basePath) || !match) return false;
+        if (runId === undefined) return true;
+        try {
+            return decodeURIComponent(match[1]) === runId;
+        } catch {
+            // not a run ID that the service could have named
+            return false;
+        }
     }
 
     private async link(uri: string, signal?: AbortSignal): Promise<string> {

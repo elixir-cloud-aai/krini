@@ -84,7 +84,7 @@ class TokenWesProvider extends RestWesProvider {
      *   with a numeric `status`, for HTTP errors of the run-files route
      */
     async getLog(url: string): Promise<string> {
-        if (this.runFiles.accepts(url)) return this.runFiles.readLog(url);
+        if (this.runFiles.isRunFile(url)) return this.runFiles.readLog(url);
         return super.getLog(url);
     }
 }

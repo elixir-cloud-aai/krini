@@ -74,6 +74,77 @@ test.describe("members", () => {
         );
     });
 
+    test("see a log once the run has ended, by Refresh", async ({ page }) => {
+        const run = {
+            run_id: "run-pending",
+            request,
+            run_log: {
+                stdout: `${wesUrl}/runs/run-pending/files/logs/run.log`,
+            },
+        };
+        await addWesRun({ ...run, state: "RUNNING" });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-pending&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Run Log/ }).click();
+        await expect(
+            page.getByText("Log not available yet: the run hasn't ended."),
+        ).toBeVisible();
+        await addWesRun({ ...run, state: "COMPLETE" });
+        await page.getByRole("button", { name: "Refresh" }).click();
+        await expect(page.locator("[data-stdout]")).toHaveAttribute(
+            "value",
+            "stored run-pending/logs/run.log\n",
+        );
+    });
+
+    test("view and download a file that a task's system logs name", async ({
+        page,
+    }) => {
+        const token = await accessToken(page);
+        const key = "outputs/provenance/t1.json";
+        await addWesRun({
+            run_id: "run-prov",
+            state: "COMPLETE",
+            request,
+            task_logs: [
+                {
+                    id: "t1",
+                    name: "count",
+                    system_logs: [
+                        `provenance: ${wesUrl}/runs/run-prov/files/${key}`,
+                        // another run's file isn't offered
+                        `other: ${wesUrl}/runs/run-other/files/outputs/x.json`,
+                    ],
+                },
+            ],
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-prov&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Task Logs/ }).click();
+        await page.getByText("Click to expand").click();
+        const files = page.locator("[data-run-file]");
+        await expect(files).toHaveCount(1);
+        await files.getByRole("button", { name: "View" }).click();
+        await expect(page.locator("[data-run-file-content]")).toHaveAttribute(
+            "value",
+            /"run": "run-prov"/,
+        );
+        expect(await wesRequests()).toContainEqual(
+            expect.objectContaining({
+                path: `/runs/run-prov/files/${key}`,
+                query: "?inline=1",
+                authorization: `Bearer ${token}`,
+            }),
+        );
+        const download = page.waitForEvent("download");
+        await files.getByRole("button", { name: "Download" }).click();
+        expect(new URL((await download).url()).pathname).toBe(
+            `/storage/run-prov/${key}`,
+        );
+    });
+
     test("preview an HTML report in the sandboxed frame", async ({ page }) => {
         const blocked: string[] = [];
         page.on("console", (message) => {
