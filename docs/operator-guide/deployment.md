@@ -545,7 +545,8 @@ form-action 'self'; frame-ancestors 'none'
   remote images would otherwise tell their sites who opened it, and
   when. Some browsers (Firefox) still load a report's remote responsive
   images (`srcset`, `<picture>`) if the inherited policy allows them,
-  which is why this policy allows no other origin than the logos'. No
+  which is why this policy allows no other origin than the logos'
+  (Krini's own origin and the logos' origins stay allowed there). No
   policy covers
   `<link rel="preconnect">` and `<link rel="dns-prefetch">`, which some
   browsers follow without a request (a DNS lookup, a connection); the

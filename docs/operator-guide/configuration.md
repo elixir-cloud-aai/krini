@@ -15,7 +15,7 @@ has no `NEXT_PUBLIC_*` variables):
 
 | Variable | Required | Format | Default | Example |
 | --- | --- | --- | --- | --- |
-| `LOGIN_PROVIDERS` | yes | JSON array of login providers, on one line (see [Login](login.md#login-providers)); holds the client secrets | none: no login | `[{"id":"example","issuer":"https://login.example.org/oidc","clientId":"<client ID>","clientSecret":"<client secret>"}]` |
+| `LOGIN_PROVIDERS` | yes | JSON array of login providers, on one line (see [Login](login.md#login-providers)); holds the client secrets; the origins of `https` logos join the Content Security Policy's `img-src` (see [Security headers](deployment.md#security-headers)) | none: no login | `[{"id":"example","issuer":"https://login.example.org/oidc","clientId":"<client ID>","clientSecret":"<client secret>"}]` |
 | `APP_ORIGIN` | yes | Origin at which browsers reach Krini: scheme, host and port if not the default, without path or trailing slash | none | `https://krini.example.org` |
 | `CLOUD_REGISTRY_URL` | yes | Base URL of the registry's API, to which Krini appends `/services`; no query or fragment | none | `https://registry.example.org/ga4gh/registry/v1` |
 | `REDIRECT_TO_APP_ORIGIN` | no | `true` or `false` | `true`: requests at other hosts are redirected to `APP_ORIGIN` | `false` |
