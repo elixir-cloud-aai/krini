@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RUN_FILES_TIMEOUT_MS, RunFilesOutputProvider } from "./run-files";
+import {
+    LOG_TAIL_BYTES,
+    RUN_FILES_TIMEOUT_MS,
+    RunFilesHttpError,
+    RunFilesOutputProvider,
+} from "./run-files";
 
 const base = "https://wes.example.org/ga4gh/wes/v1";
 const file = `${base}/runs/r1/files/outputs/counts.tsv`;
@@ -9,14 +14,32 @@ const presigned =
 const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status });
 
+/** Whether a request goes to the inline mode of the run-files route */
+const isInline = (url: string | URL | Request) =>
+    new URL(String(url)).searchParams.get("inline") === "1";
+
+/** The answer of a service without the inline mode: a redirect */
+const redirect = () => new Response(null, { status: 302 });
+
 /**
  * A fetch that answers the run-files route and the presigned URL
- * @param route Answer of the route (an error: a network error)
+ * @param route Answer of the route's link (JSON) mode (an error: a
+ *   network error)
  * @param storage Answer of the presigned URL (an error: a network error)
+ * @param inline Answer of the route's inline mode (an error: a network
+ *   error); by default a redirect, as from a service without that mode
  */
-function fetcher(route: Response | Error, storage?: Response | Error) {
+function fetcher(
+    route: Response | Error,
+    storage?: Response | Error,
+    inline: Response | Error = redirect(),
+) {
     return vi.fn(async (url: string | URL | Request) => {
-        const reply = String(url).startsWith(base) ? route : storage;
+        const reply = !String(url).startsWith(base)
+            ? storage
+            : isInline(url)
+              ? inline
+              : route;
         if (reply instanceof Error) throw reply;
         return reply as Response;
     }) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
@@ -203,6 +226,8 @@ describe("RunFilesOutputProvider deadlines", () => {
     ) {
         return vi.fn(
             async (url: string | URL | Request, init?: RequestInit) => {
+                if (String(url).startsWith(base) && isInline(url))
+                    return redirect();
                 const reply = String(url).startsWith(base) ? route : storage;
                 return reply === "hang" ? aborted(init?.signal) : reply();
             },
@@ -273,7 +298,8 @@ describe("RunFilesOutputProvider deadlines", () => {
             () => new Response("data"),
         );
         await provider(fetch).fetchOutput(file, { signal: caller.signal });
-        expect(remove).toHaveBeenCalledTimes(1);
+        // once after the inline mode's redirect, once with the link
+        expect(remove).toHaveBeenCalledTimes(2);
     });
 
     it("lets a large file take longer than the deadline", async () => {
@@ -285,7 +311,7 @@ describe("RunFilesOutputProvider deadlines", () => {
         const answer = await provider(fetch).fetchOutput(file);
         await vi.advanceTimersByTimeAsync(2 * RUN_FILES_TIMEOUT_MS);
         expect(await answer.text()).toBe("data");
-        const init = vi.mocked(fetch).mock.calls[1][1];
+        const init = vi.mocked(fetch).mock.calls[2][1];
         expect(init?.signal?.aborted).toBe(false);
     });
 
@@ -324,10 +350,13 @@ describe("RunFilesOutputProvider deadlines", () => {
     it("passes a caller's abort on while the answer is read", async () => {
         const caller = new AbortController();
         let signal: AbortSignal | undefined;
-        const fetch = vi.fn(async (_: unknown, init?: RequestInit) => {
-            signal = init?.signal ?? undefined;
-            return stalled(() => signal);
-        }) as unknown as typeof globalThis.fetch;
+        const fetch = vi.fn(
+            async (url: string | URL | Request, init?: RequestInit) => {
+                if (isInline(url)) return redirect();
+                signal = init?.signal ?? undefined;
+                return stalled(() => signal);
+            },
+        ) as unknown as typeof globalThis.fetch;
         // getDownloadUrl takes no signal: only the deadline ends it
         expect(await expire(provider(fetch).getDownloadUrl(file))).toBe(
             "the service didn't answer in time",
@@ -341,15 +370,15 @@ describe("RunFilesOutputProvider deadlines", () => {
     });
 });
 
-describe("RunFilesOutputProvider.fetchOutput", () => {
+describe("RunFilesOutputProvider.fetchOutput, without the inline mode", () => {
     it("reads the file from its link, without credentials", async () => {
         const fetch = fetcher(json({ url: presigned }), new Response("a\tb\n"));
         const signal = new AbortController().signal;
         const response = await provider(fetch).fetchOutput(file, { signal });
         await expect(response.text()).resolves.toBe("a\tb\n");
-        expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
-        expect(fetch.mock.calls[1][0]).toBe(presigned);
-        expect(fetch.mock.calls[1][1]).toEqual({
+        expect(fetch.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal);
+        expect(fetch.mock.calls[2][0]).toBe(presigned);
+        expect(fetch.mock.calls[2][1]).toEqual({
             credentials: "omit",
             signal: expect.any(AbortSignal),
         });
@@ -373,5 +402,309 @@ describe("RunFilesOutputProvider.fetchOutput", () => {
         const abort = new DOMException("aborted", "AbortError");
         const fetch = fetcher(json({ url: presigned }), abort);
         await expect(provider(fetch).fetchOutput(file)).rejects.toBe(abort);
+    });
+});
+
+/** The URL of `file` in the route's inline mode */
+const inlineUrl = `${file}?inline=1`;
+
+describe("RunFilesOutputProvider.accepts", () => {
+    it("accepts the files of the service's run-files route", () => {
+        const files = provider(fetcher(json({})));
+        expect(files.accepts(file)).toBe(true);
+        expect(files.accepts(`${file}?versionId=2`)).toBe(true);
+    });
+
+    it.each([
+        ["an s3 URI", "s3://bucket/run/outputs/counts.tsv"],
+        ["another host", file.replace("wes.example.org", "other.example.org")],
+        ["another route", `${base}/runs/r1`],
+        ["plain http", file.replace("https:", "http:")],
+        ["no URL", "counts.tsv"],
+    ])("refuses %s", (_, uri) => {
+        expect(provider(fetcher(json({}))).accepts(uri)).toBe(false);
+    });
+});
+
+describe("RunFilesOutputProvider.fetchOutput", () => {
+    it("reads the file from the route's inline mode, with the token", async () => {
+        const fetch = fetcher(json({}), undefined, new Response("<p>hi</p>"));
+        const response = await provider(fetch).fetchOutput(file);
+        await expect(response.text()).resolves.toBe("<p>hi</p>");
+        expect(fetch).toHaveBeenCalledTimes(1);
+        const [url, init] = fetch.mock.calls[0];
+        expect(url).toBe(inlineUrl);
+        const headers = new Headers(init.headers);
+        expect(headers.get("Authorization")).toBe("Bearer tok");
+        expect(headers.has("Range")).toBe(false);
+        expect(init).toMatchObject({
+            credentials: "omit",
+            redirect: "manual",
+            cache: "no-store",
+        });
+    });
+
+    it("keeps the query of the file's URL", async () => {
+        const fetch = fetcher(json({}), undefined, new Response("x"));
+        await provider(fetch).fetchOutput(`${file}?versionId=2&inline=0`);
+        expect(fetch.mock.calls[0][0]).toBe(`${file}?versionId=2&inline=1`);
+    });
+
+    it("sends no Authorization header without a token", async () => {
+        const fetch = fetcher(json({}), undefined, new Response("x"));
+        await provider(fetch, "").fetchOutput(file);
+        const headers = new Headers(fetch.mock.calls[0][1].headers);
+        expect(headers.has("Authorization")).toBe(false);
+    });
+
+    it("says that a file above the service's limit is too large", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            new Response(null, { status: 413 }),
+        );
+        await expect(provider(fetch).fetchOutput(file)).rejects.toThrow(
+            "the file is too large to preview",
+        );
+    });
+
+    it.each([
+        [401, "the service didn't accept your login (HTTP 401): sign in again"],
+        [404, "HTTP 404"],
+        [502, "HTTP 502"],
+    ])("reports HTTP %i with its status", async (status, message) => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            new Response(null, { status }),
+        );
+        const error = await provider(fetch)
+            .fetchOutput(file)
+            .catch((err: unknown) => err);
+        expect(error).toBeInstanceOf(RunFilesHttpError);
+        expect(error).toMatchObject({ status, message });
+    });
+
+    it("reports a network error", async () => {
+        const fetch = fetcher(json({}), undefined, new TypeError("offline"));
+        await expect(provider(fetch).fetchOutput(file)).rejects.toThrow(
+            "the service can't be reached",
+        );
+    });
+
+    it("passes an abort of the inline request on", async () => {
+        const abort = new DOMException("aborted", "AbortError");
+        const fetch = fetcher(json({}), undefined, abort);
+        await expect(provider(fetch).fetchOutput(file)).rejects.toBe(abort);
+    });
+
+    it("refuses other URIs without a request", async () => {
+        const fetch = fetcher(json({}));
+        await expect(
+            provider(fetch).fetchOutput("s3://bucket/a"),
+        ).rejects.toThrow(
+            "this output isn't a file of the run that Krini can fetch",
+        );
+        expect(fetch).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A partial answer of the inline mode
+ * @param body The bytes of the range, as text
+ * @param range The value of `Content-Range`
+ */
+const partial = (body: string, range: string | null) =>
+    new Response(body, {
+        status: 206,
+        headers: range === null ? {} : { "Content-Range": range },
+    });
+
+describe("RunFilesOutputProvider.readLog", () => {
+    it("asks the inline mode for the log's end, with the token", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            partial("all of it\n", "bytes 0-9/10"),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toBe(
+            "all of it\n",
+        );
+        const [url, init] = fetch.mock.calls[0];
+        expect(url).toBe(inlineUrl);
+        const headers = new Headers(init.headers);
+        expect(headers.get("Range")).toBe(`bytes=-${LOG_TAIL_BYTES}`);
+        expect(headers.get("Authorization")).toBe("Bearer tok");
+        expect(init).toMatchObject({
+            credentials: "omit",
+            redirect: "manual",
+            cache: "no-store",
+        });
+    });
+
+    it("says when it shows only the end of a long log", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            partial("rt of a line\nline 2\nline 3\n", "bytes 1000-1028/1029"),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toBe(
+            "[Only the end of the log is shown: the last 29 bytes of 1029. Download the log for all of it.]\nline 2\nline 3\n",
+        );
+    });
+
+    it("keeps the end of a long log that is one line", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            partial("no newline", "bytes 5000-5009/5010"),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toBe(
+            "[Only the end of the log is shown: the last 10 bytes of 5010. Download the log for all of it.]\nno newline",
+        );
+    });
+
+    it.each([
+        ["no Content-Range", null],
+        ["an unknown Content-Range", "bytes */10"],
+    ])("shows a partial answer with %s as it is", async (_, range) => {
+        const fetch = fetcher(json({}), undefined, partial("text", range));
+        await expect(provider(fetch).readLog(file)).resolves.toBe("text");
+    });
+
+    it("shows a whole log that the service sends", async () => {
+        const fetch = fetcher(json({}), undefined, new Response("whole\n"));
+        await expect(provider(fetch).readLog(file)).resolves.toBe("whole\n");
+    });
+
+    it("shows an empty log for a range that the log doesn't have", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            new Response(null, {
+                status: 416,
+                headers: { "Content-Range": "bytes */0" },
+            }),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toBe("");
+    });
+
+    it("says that a log above the service's limit is too large", async () => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            new Response(null, { status: 413 }),
+        );
+        await expect(provider(fetch).readLog(file)).rejects.toThrow(
+            "the log is too large to show",
+        );
+    });
+
+    it.each([
+        [401, "the service didn't accept your login (HTTP 401): sign in again"],
+        [404, "HTTP 404"],
+        [500, "HTTP 500"],
+    ])("reports HTTP %i with its status", async (status, message) => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            new Response(null, { status }),
+        );
+        const error = await provider(fetch)
+            .readLog(file)
+            .catch((err: unknown) => err);
+        expect(error).toBeInstanceOf(RunFilesHttpError);
+        expect(error).toMatchObject({ status, message });
+    });
+
+    it("reads the log from its link without the inline mode", async () => {
+        const fetch = fetcher(json({ url: presigned }), new Response("log\n"));
+        await expect(provider(fetch).readLog(file)).resolves.toBe("log\n");
+        expect(fetch.mock.calls[2][0]).toBe(presigned);
+    });
+
+    it("reports a failed read of the log from its link", async () => {
+        const fetch = fetcher(
+            json({ url: presigned }),
+            new Response(null, { status: 403 }),
+        );
+        const error = await provider(fetch)
+            .readLog(file)
+            .catch((err: unknown) => err);
+        expect(error).toMatchObject({ status: 403, message: "HTTP 403" });
+    });
+
+    it("refuses other URIs without a request", async () => {
+        const fetch = fetcher(json({}));
+        await expect(provider(fetch).readLog("s3://bucket/a")).rejects.toThrow(
+            "this output isn't a file of the run that Krini can fetch",
+        );
+        expect(fetch).not.toHaveBeenCalled();
+    });
+});
+
+describe("RunFilesOutputProvider.readLog deadlines", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("gives up on a log that doesn't come in time", async () => {
+        const fetch = vi.fn(
+            (_: unknown, init?: RequestInit) =>
+                new Promise<never>((_resolve, reject) =>
+                    init?.signal?.addEventListener("abort", () =>
+                        reject(init.signal?.reason),
+                    ),
+                ),
+        ) as unknown as typeof globalThis.fetch;
+        const error = provider(fetch)
+            .readLog(file)
+            .then(
+                () => "",
+                (err: unknown) => (err as Error).message,
+            );
+        await vi.advanceTimersByTimeAsync(RUN_FILES_TIMEOUT_MS);
+        expect(await error).toBe("the service didn't answer in time");
+    });
+
+    it("gives up on a log whose body doesn't end", async () => {
+        let signal: AbortSignal | undefined;
+        const fetch = vi.fn(async (_: unknown, init?: RequestInit) => {
+            signal = init?.signal ?? undefined;
+            const answer = new Response("x");
+            vi.spyOn(answer, "text").mockImplementation(
+                () =>
+                    new Promise<never>((_resolve, reject) =>
+                        signal?.addEventListener("abort", () =>
+                            reject(new DOMException("aborted", "AbortError")),
+                        ),
+                    ),
+            );
+            return answer;
+        }) as unknown as typeof globalThis.fetch;
+        const error = provider(fetch)
+            .readLog(file)
+            .then(
+                () => "",
+                (err: unknown) => (err as Error).message,
+            );
+        await vi.advanceTimersByTimeAsync(RUN_FILES_TIMEOUT_MS);
+        expect(await error).toBe("the service didn't answer in time");
+    });
+
+    it("passes an abort while the body is read on", async () => {
+        const abort = new DOMException("aborted", "AbortError");
+        const answer = new Response("x");
+        vi.spyOn(answer, "text").mockRejectedValue(abort);
+        const fetch = fetcher(json({}), undefined, answer);
+        await expect(provider(fetch).readLog(file)).rejects.toBe(abort);
+    });
+
+    it("reports a body that breaks off", async () => {
+        const answer = new Response("x");
+        vi.spyOn(answer, "text").mockRejectedValue(new TypeError("reset"));
+        const fetch = fetcher(json({}), undefined, answer);
+        await expect(provider(fetch).readLog(file)).rejects.toThrow(
+            "the log couldn't be read",
+        );
     });
 });

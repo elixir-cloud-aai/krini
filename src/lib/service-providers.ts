@@ -8,32 +8,8 @@
  */
 import { RestTesProvider } from "@elixir-cloud/tes/providers";
 import { RestWesProvider } from "@elixir-cloud/wes/providers";
-
-/** Source of the access token: an empty string if there is none */
-type TokenSource = () => Promise<string>;
-
-/**
- * Get the access token of the session
- * @returns The token, or an empty string without a session or on errors
- */
-async function getAccessToken(): Promise<string> {
-    try {
-        const response = await fetch("/auth/api/token", {
-            method: "GET",
-            credentials: "same-origin",
-            cache: "no-store",
-        });
-
-        if (!response.ok) {
-            return "";
-        }
-
-        const data: { access_token?: string } = await response.json();
-        return data.access_token || "";
-    } catch {
-        return "";
-    }
-}
+import { getAccessToken, type TokenSource } from "@/lib/access-token";
+import { RunFilesOutputProvider } from "@/lib/run-files";
 
 /**
  * Add the bearer token to the options of a request
@@ -73,9 +49,18 @@ class TokenTesProvider extends RestTesProvider {
     }
 }
 
-/** WES provider that sends the user's access token with each request */
+/**
+ * WES provider that sends the user's access token with each request
+ *
+ * Logs that the service names by its run-files route
+ * (`runs/{run_id}/files/{key}`) are read through the route's inline mode
+ * (`RunFilesOutputProvider.readLog`), as the storage behind the route may
+ * allow no cross-origin reads; other logs as the Cloud Components read
+ * them.
+ */
 class TokenWesProvider extends RestWesProvider {
     private getToken: TokenSource;
+    private readonly runFiles: RunFilesOutputProvider;
 
     /**
      * @param baseUrl Base URL of the WES API
@@ -84,10 +69,23 @@ class TokenWesProvider extends RestWesProvider {
     constructor(baseUrl: string, getToken: TokenSource = getAccessToken) {
         super(baseUrl);
         this.getToken = getToken;
+        this.runFiles = new RunFilesOutputProvider(baseUrl, getToken);
     }
 
     protected async fetch(input: RequestInfo | URL, init?: RequestInit) {
         return super.fetch(input, await withToken(init, this.getToken));
+    }
+
+    /**
+     * Fetch the text of a log
+     * @param url URL of the log
+     * @returns The log; for a long log on the run-files route, its end
+     * @throws Error With a message for the user, with a numeric `status`
+     *   for HTTP errors of the run-files route
+     */
+    async getLog(url: string): Promise<string> {
+        if (this.runFiles.accepts(url)) return this.runFiles.readLog(url);
+        return super.getLog(url);
     }
 }
 
