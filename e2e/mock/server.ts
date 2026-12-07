@@ -243,11 +243,11 @@ function remoteReport(runId: string): string {
 /**
  * The content of a file of a run, for the run-files route
  *
- * A report with remote resources for keys that end in `remote.html`
- * (`remoteReport`); HTML for other `.html` keys; JSON for `.json` keys; numbered lines (about 200 KiB) for
- * `logs/long.log`; a file above the inline mode's limit for
- * keys with `huge` (e.g. `outputs/huge.html`); else a line that names
- * the file.
+ * In this order: a file above the inline mode's limit for keys with
+ * `huge` (e.g. `outputs/huge.html`); JSON for `.json` keys; a report with
+ * remote resources (`remoteReport`) for keys that end in `remote.html`;
+ * HTML for other `.html` keys; numbered lines (about 200 KiB) for
+ * `logs/long.log`; else a line that names the file.
  * @param runId ID of the run
  * @param key Key of the file
  * @returns The content
@@ -676,6 +676,12 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         Vary: "Origin",
     };
     if (req.method === "OPTIONS") return send(res, 204, undefined, cors);
+
+    // the login provider's logo (`logo` in `playwright.config.ts`)
+    if (req.method === "GET" && url.pathname === "/logo.gif") {
+        res.writeHead(200, { "Content-Type": "image/gif" });
+        return res.end(Buffer.from(pixel.split(",")[1], "base64"));
+    }
 
     const trsPrefix = new URL(trsUrl).pathname;
     if (url.pathname.startsWith(trsPrefix))

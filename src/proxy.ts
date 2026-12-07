@@ -7,7 +7,12 @@
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { hostRedirect } from "@/lib/host-redirect";
-import { contentSecurityPolicy, createNonce } from "@/lib/security-headers";
+import { getLoginProviders } from "@/lib/oidc/providers";
+import {
+    contentSecurityPolicy,
+    createNonce,
+    imageOrigins,
+} from "@/lib/security-headers";
 
 /**
  * Redirect requests at other hosts permanently (308, which keeps the
@@ -30,6 +35,8 @@ export function proxy(request: NextRequest): NextResponse {
     const policy = contentSecurityPolicy(
         nonce,
         process.env.NODE_ENV === "development",
+        // the login page shows the providers' logos
+        imageOrigins(getLoginProviders().map(({ logo }) => logo)),
     );
 
     const requestHeaders = new Headers(request.headers);

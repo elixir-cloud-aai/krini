@@ -46,6 +46,37 @@ describe("proxy", () => {
         expect(second.headers.get("Content-Security-Policy")).not.toBe(policy);
     });
 
+    it("allows images from the origins of the providers' logos", () => {
+        vi.stubEnv(
+            "LOGIN_PROVIDERS",
+            JSON.stringify([
+                {
+                    id: "a",
+                    issuer: "https://login.example.org",
+                    clientId: "c",
+                    clientSecret: "s",
+                    logo: "https://login.example.org/logo.png",
+                },
+                {
+                    id: "b",
+                    issuer: "https://idp.example.org",
+                    clientId: "c",
+                    clientSecret: "s",
+                    logo: "/logos/idp.png",
+                },
+            ]),
+        );
+
+        const policy =
+            proxy(
+                new NextRequest("http://localhost:3000/auth/login"),
+            ).headers.get("Content-Security-Policy") ?? "";
+
+        expect(policy).toContain(
+            "img-src 'self' data: blob: https://login.example.org;",
+        );
+    });
+
     it("passes the nonce on to the rendering", () => {
         const response = proxy(
             new NextRequest("http://localhost:3000/dashboard"),
