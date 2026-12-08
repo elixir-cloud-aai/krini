@@ -154,8 +154,10 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
   asks you to download it instead.
 - **Logs** on the run-files route, in the **Run Log** and **Task Logs**
   tabs, are read from the inline mode too, but only their last 64 KiB,
-  from the first full line on: under a longer log, a note says how much
-  of it is shown, e.g. "Showing the last 64 KiB of 204 KiB."
+  from the first full line on (a single long last line is shown cut):
+  under a longer log, a note says how much of it is shown, e.g. "Showing
+  the last 64 KiB of 204 KiB.", or "Showing only the end of the log." if
+  the service doesn't give the log's size.
   **Download** next to each log downloads the whole log, through a link
   as for outputs.
 - **Log notes:** standard output and standard error are treated alike.
