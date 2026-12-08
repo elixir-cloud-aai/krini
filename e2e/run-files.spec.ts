@@ -256,7 +256,7 @@ test.describe("members", () => {
         // the mock's links expire after 5 minutes; the time left is
         // rounded down
         await expect(page.locator("[data-copy-link-status]")).toHaveText(
-            /^Copied, valid for [1-4] minutes?, until /,
+            /^Copied, valid for [34] minutes, until /,
         );
     });
 
@@ -403,6 +403,7 @@ test.describe("members", () => {
         // preloads, prefetches, and preconnects and DNS prefetches, which
         // no policy covers) before they show a report
         await expect(preview.locator("link")).toHaveCount(0);
+        await expect(preview.locator("iframe")).toHaveCount(0);
         // wait until the browser has decided on each other remote
         // resource: the frame's policy refused it (the browser says so on
         // the console), or it was requested. The nested frame is removed
