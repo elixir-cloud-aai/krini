@@ -225,6 +225,51 @@ test.describe("members", () => {
         );
     });
 
+    test("copy a download link of an output and see how long it works", async ({
+        page,
+        context,
+        browserName,
+    }) => {
+        if (browserName === "chromium")
+            await context.grantPermissions([
+                "clipboard-read",
+                "clipboard-write",
+            ]);
+        await addWesRun({
+            run_id: "run-copy",
+            state: "COMPLETE",
+            request: { ...request, tags: {} },
+            outputs: {
+                count: `${wesUrl}/runs/run-copy/files/outputs/count.txt`,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-copy&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        await page
+            .getByRole("button", {
+                name: "Copy the URI or a download link of count.txt",
+            })
+            .click();
+        await page.getByRole("button", { name: "Copy download link" }).click();
+        // the mock's links expire after 5 minutes; the time left is
+        // rounded down
+        await expect(page.locator("[data-copy-link-status]")).toHaveText(
+            /^Copied, valid for [34] minutes, until /,
+        );
+        // the clipboard holds the link to the storage, not the route's URI;
+        // only Chromium lets a test read the clipboard
+        if (browserName === "chromium") {
+            const copied = await page.evaluate(() =>
+                navigator.clipboard.readText(),
+            );
+            expect(new URL(copied).pathname).toBe(
+                "/storage/run-copy/outputs/count.txt",
+            );
+        }
+    });
+
     test("preview a table among the outputs of a run that failed", async ({
         page,
     }) => {
@@ -364,12 +409,15 @@ test.describe("members", () => {
                     ),
             )
             .toBe(1);
-        // wait until the browser has decided on each remote resource: the
-        // frame's policy refused it (the browser says so on the console),
-        // or it was requested. Connections without a request (preconnect,
-        // DNS prefetch) are out of this test's sight: no policy covers
-        // them, and Playwright's browsers make none. The nested frame isn't
-        // waited for: Chromium names only its origin when it refuses it
+        // the Cloud Components remove every `<link>` (style sheets,
+        // preloads, prefetches, and preconnects and DNS prefetches, which
+        // no policy covers) before they show a report
+        await expect(preview.locator("link")).toHaveCount(0);
+        await expect(preview.locator("iframe")).toHaveCount(0);
+        // wait until the browser has decided on each other remote
+        // resource: the frame's policy refused it (the browser says so on
+        // the console), or it was requested. The nested frame is removed
+        // with the links (cloud-components#635)
         for (const name of [
             "image.png",
             "srcset.png",
@@ -377,9 +425,7 @@ test.describe("members", () => {
             "input.png",
             "poster.png",
             "background.png",
-            "style.css",
             "font.woff2",
-            "prefetch.png",
         ])
             await expect
                 .poll(

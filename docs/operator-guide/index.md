@@ -85,8 +85,11 @@ Krini supports the following GA4GH API versions:
 It uses the following client libraries of the
 [Cloud Components](https://cloud-components.readthedocs.io/):
 
-- `@elixir-cloud/tes`: ^2.0.0-alpha.51
-- `@elixir-cloud/wes`: ^2.0.0-alpha.51
+- `@elixir-cloud/tes`: 2.0.0-alpha.51 with unreleased changes
+- `@elixir-cloud/wes`: 2.0.0-alpha.51 with unreleased changes
+
+Both are built from the Cloud Components branch `feat/io-schema` until
+the changes are released (see `vendor/cloud-components/README.md`).
 
 Krini finds the services in a
 [Cloud Registry](https://cloud-registry.readthedocs.io/en/latest/)

@@ -143,6 +143,14 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
   for a short-lived link to the file in the storage (an answer
   `{"url": ..., "expires_at": ...}`), and your browser downloads the
   file from that link.
+- **Copy** on an output file offers **Copy URI**, which copies the
+  file's address on the run-files route (it needs your login), and
+  **Copy download link**, which copies that short-lived link to the
+  file in the storage: it opens in any browser without a login, so
+  share it only with people who may see the file. Krini says how long
+  the link stays valid and until when, from the route's `expires_at`
+  (without it, the expiry is shown as unknown), and
+  refuses links that have expired already.
 - **Previews** of tables and HTML reports read the file from the
   route's inline mode (`?inline=1`), which sends the file itself. Reports
   are shown only in a sandboxed frame, in which none of their scripts

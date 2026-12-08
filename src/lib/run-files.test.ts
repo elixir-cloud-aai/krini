@@ -54,9 +54,10 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
         const fetch = fetcher(
             json({ url: presigned, expires_at: "2026-12-06T20:00:00Z" }),
         );
-        await expect(provider(fetch).getDownloadUrl(file)).resolves.toBe(
-            presigned,
-        );
+        await expect(provider(fetch).getDownloadUrl(file)).resolves.toEqual({
+            url: presigned,
+            expiresAt: new Date("2026-12-06T20:00:00Z"),
+        });
         expect(fetch).toHaveBeenCalledTimes(1);
         const [url, init] = fetch.mock.calls[0];
         expect(url).toBe(file);
@@ -68,6 +69,31 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
             redirect: "manual",
             cache: "no-store",
         });
+    });
+
+    it("passes an expiry in the past on, for the Cloud Components to refuse", async () => {
+        const fetch = fetcher(
+            json({ url: presigned, expires_at: "2000-01-01T00:00:00Z" }),
+        );
+        await expect(provider(fetch).getDownloadUrl(file)).resolves.toEqual({
+            url: presigned,
+            expiresAt: new Date("2000-01-01T00:00:00Z"),
+        });
+    });
+
+    it.each([
+        ["no expiry", {}],
+        ["a null expiry", { expires_at: null }],
+        ["an expiry that isn't a date", { expires_at: "soon" }],
+        ["an expiry that isn't a string", { expires_at: 900 }],
+        ["a lifetime as a string", { expires_at: "900" }],
+        ["a date without a time", { expires_at: "Dec 6" }],
+        ["a time without a zone", { expires_at: "2026-12-06T20:00:00" }],
+    ])("returns the link alone for %s", async (_, extra) => {
+        const fetch = fetcher(json({ url: presigned, ...extra }));
+        await expect(provider(fetch).getDownloadUrl(file)).resolves.toBe(
+            presigned,
+        );
     });
 
     it("sends no Authorization header without a token", async () => {
