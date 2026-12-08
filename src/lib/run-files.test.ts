@@ -577,15 +577,17 @@ describe("RunFilesOutputProvider.readLog", () => {
         });
     });
 
-    it("says when it shows only the end of a long log", async () => {
+    it("returns only the end of a long log, as truncated", async () => {
         const fetch = fetcher(
             json({}),
             undefined,
             partial("rt of a line\nline 2\nline 3\n", "bytes 1000-1028/1029"),
         );
-        await expect(provider(fetch).readLog(file)).resolves.toBe(
-            "[Only the end of the log is shown: the log has 1029 bytes.]\nline 2\nline 3\n",
-        );
+        await expect(provider(fetch).readLog(file)).resolves.toEqual({
+            text: "line 2\nline 3\n",
+            size: 1029,
+            truncated: true,
+        });
     });
 
     it("keeps the first line of an end that starts with a full line", async () => {
@@ -594,9 +596,11 @@ describe("RunFilesOutputProvider.readLog", () => {
             undefined,
             partial("\nline 1\nline 2\n", "bytes 999-1013/1014"),
         );
-        await expect(provider(fetch).readLog(file)).resolves.toBe(
-            "[Only the end of the log is shown: the log has 1014 bytes.]\nline 1\nline 2\n",
-        );
+        await expect(provider(fetch).readLog(file)).resolves.toEqual({
+            text: "line 1\nline 2\n",
+            size: 1014,
+            truncated: true,
+        });
     });
 
     it("keeps the end of a long log that is one line", async () => {
@@ -605,9 +609,11 @@ describe("RunFilesOutputProvider.readLog", () => {
             undefined,
             partial("no newline", "bytes 5000-5009/5010"),
         );
-        await expect(provider(fetch).readLog(file)).resolves.toBe(
-            "[Only the end of the log is shown: the log has 5010 bytes.]\nno newline",
-        );
+        await expect(provider(fetch).readLog(file)).resolves.toEqual({
+            text: "no newline",
+            size: 5010,
+            truncated: true,
+        });
     });
 
     it.each([
@@ -619,9 +625,10 @@ describe("RunFilesOutputProvider.readLog", () => {
             undefined,
             partial("cut line\nline 2\n", range),
         );
-        await expect(provider(fetch).readLog(file)).resolves.toBe(
-            "[Only the end of the log is shown.]\nline 2\n",
-        );
+        await expect(provider(fetch).readLog(file)).resolves.toEqual({
+            text: "line 2\n",
+            truncated: true,
+        });
     });
 
     it("shows a partial answer from the log's start as it is", async () => {
@@ -647,9 +654,11 @@ describe("RunFilesOutputProvider.readLog", () => {
     it("shows only the end of a long whole log", async () => {
         const body = `${"a".repeat(LOG_TAIL_BYTES)}\nlast\n`;
         const fetch = fetcher(json({}), undefined, new Response(body));
-        await expect(provider(fetch).readLog(file)).resolves.toBe(
-            `[Only the end of the log is shown: the log has ${body.length} bytes.]\nlast\n`,
-        );
+        await expect(provider(fetch).readLog(file)).resolves.toEqual({
+            text: "last\n",
+            size: body.length,
+            truncated: true,
+        });
     });
 
     it("doesn't read a whole log above the limit", async () => {
@@ -745,9 +754,11 @@ describe("RunFilesOutputProvider.readLog", () => {
     it("shows only the end of a long log from its link", async () => {
         const body = `${"b".repeat(LOG_TAIL_BYTES + 10)}\nend\n`;
         const fetch = fetcher(json({ url: presigned }), new Response(body));
-        await expect(provider(fetch).readLog(file)).resolves.toBe(
-            `[Only the end of the log is shown: the log has ${body.length} bytes.]\nend\n`,
-        );
+        await expect(provider(fetch).readLog(file)).resolves.toEqual({
+            text: "end\n",
+            size: body.length,
+            truncated: true,
+        });
     });
 
     it("reports a failed read of the log from its link", async () => {
