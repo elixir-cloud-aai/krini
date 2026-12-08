@@ -24,7 +24,7 @@
  * previews and logs then read the file from its link, which works only if
  * the storage allows cross-origin reads.
  */
-import type { WesOutputProvider } from "@elixir-cloud/wes/providers";
+import type { LogText, WesOutputProvider } from "@elixir-cloud/wes/providers";
 import { getAccessToken, type TokenSource } from "@/lib/access-token";
 
 /** How long a request to the route or the storage may take */
@@ -81,18 +81,21 @@ function contentRange(
  *
  * The end is read with one byte more than `LOG_TAIL_BYTES`: if that byte
  * is a line break, the end starts with a full line; else its first line
- * is cut and dropped.
+ * is cut and dropped, unless nothing but whitespace follows it (a long
+ * last line), so that a long log never shows as empty.
  * @param bytes The bytes read
  * @param partial Whether they start after the log's start (a partial
  *   answer whose range is unknown counts as one)
  * @param size Size of the whole log, if known
- * @returns The log, or its end after a note that says so
+ * @returns The whole log as a string; or its end as a `LogText` with
+ *   `truncated`, and the log's `size` if known, from which the Cloud
+ *   Components say under the log that only its end is shown
  */
 function tailOf(
     bytes: Uint8Array,
     partial: boolean,
     size: number | null,
-): string {
+): string | LogText {
     const decoder = new TextDecoder();
     if (!partial && bytes.length <= LOG_TAIL_BYTES + 1)
         return decoder.decode(bytes);
@@ -100,11 +103,12 @@ function tailOf(
         bytes.subarray(Math.max(0, bytes.length - LOG_TAIL_BYTES - 1)),
     );
     const from = text.startsWith("\n") ? 1 : text.indexOf("\n") + 1;
-    const note =
-        size === null
-            ? "[Only the end of the log is shown.]"
-            : `[Only the end of the log is shown: the log has ${size} bytes.]`;
-    return `${note}\n${text.slice(from)}`;
+    const rest = text.slice(from);
+    return {
+        text: rest.trim() === "" ? text : rest,
+        ...(size === null ? {} : { size }),
+        truncated: true,
+    };
 }
 
 /**
@@ -305,14 +309,15 @@ export class RunFilesOutputProvider implements WesOutputProvider {
      * @param uri URL of the log on the service's run-files route
      * @param init `signal` aborts the requests
      * @returns The log; for a long log, its end from the first full line
-     *   on, after a note that says so
+     *   on, as a `LogText` that says so (`truncated`, with the log's
+     *   `size` if known)
      * @throws Error With a message for the user (`RunFilesHttpError` for
      *   HTTP errors), or the abort
      */
     async readLog(
         uri: string,
         init?: { signal?: AbortSignal },
-    ): Promise<string> {
+    ): Promise<string | LogText> {
         const signal = init?.signal;
         this.check(uri);
         const limit = deadline(signal);
@@ -366,7 +371,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         signal: AbortSignal | undefined,
         sender: string,
         range: { start: number | null; size: number | null } | null = null,
-    ): Promise<string> {
+    ): Promise<string | LogText> {
         const limit = deadline(signal);
         let bytes: Uint8Array;
         try {

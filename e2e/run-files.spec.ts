@@ -2,9 +2,10 @@
  * @description Logs and previews of a run's files through the inline mode
  * of the WES service's run-files route (krini#158): the browser reads them
  * from the route with the user's token, as the storage behind it allows
- * no cross-origin reads; logs only their end; HTML only in the sandboxed
- * frame of the Cloud Components, which Krini's Content Security Policy
- * allows
+ * no cross-origin reads; logs only their end, whole logs and outputs
+ * without an I/O Schema as downloads (krini#163); HTML only in the
+ * sandboxed frame of the Cloud Components, which Krini's Content Security
+ * Policy allows
  */
 import {
     accessToken,
@@ -38,7 +39,9 @@ test.describe("members", () => {
         await login(page);
     });
 
-    test("read a run's logs, a long one by its end", async ({ page }) => {
+    test("read a run's logs, a long one by its end, and download it whole", async ({
+        page,
+    }) => {
         const token = await accessToken(page);
         await addWesRun({
             run_id: "run-logs",
@@ -58,11 +61,19 @@ test.describe("members", () => {
             "stored run-logs/logs/run.log\n",
         );
         const stderr = page.locator("[data-stderr]");
-        await expect(stderr).toHaveAttribute(
-            "value",
-            /^\[Only the end of the log is shown: the log has \d+ bytes\.\]\nline \d+\n/,
-        );
+        // from the first full line of the end on, with a note under it
+        await expect(stderr).toHaveAttribute("value", /^line \d+\n/);
         await expect(stderr).toHaveAttribute("value", /line 20000\n$/);
+        // the whole end of 64 KiB, not only its last lines
+        expect(
+            ((await stderr.getAttribute("value")) ?? "").length,
+        ).toBeGreaterThan(60 * 1024);
+        await expect(
+            page.locator('[data-log-truncated][data-log-stream="stderr"]'),
+        ).toHaveText(/^\s*Showing the last 64 KiB of 204 KiB\.\s*$/);
+        await expect(
+            page.locator('[data-log-truncated][data-log-stream="stdout"]'),
+        ).toHaveCount(0);
         // the route's inline mode, with the user's token, for the end
         expect(await wesRequests()).toContainEqual(
             expect.objectContaining({
@@ -72,6 +83,14 @@ test.describe("members", () => {
                 range: "bytes=-65537",
                 authorization: `Bearer ${token}`,
             }),
+        );
+        // the whole log, through a link from the route
+        const download = page.waitForEvent("download");
+        await page
+            .locator('[data-log-download][data-log-stream="stderr"]')
+            .click();
+        expect(new URL((await download).url()).pathname).toBe(
+            "/storage/run-logs/logs/long.log",
         );
     });
 
@@ -89,14 +108,46 @@ test.describe("members", () => {
         );
         await page.getByRole("tab", { name: /Run Log/ }).click();
         await expect(
-            page.getByText("Log not available yet: the run hasn't ended."),
-        ).toBeVisible();
+            page.locator('[data-log-note="pending"][data-log-stream="stdout"]'),
+        ).toHaveText(/^\s*Log not available yet\.\s*$/);
+        // nothing to download before the log is there
+        await expect(page.locator("[data-log-download]")).toHaveCount(0);
         await addWesRun({ ...run, state: "COMPLETE" });
         await page.getByRole("button", { name: "Refresh" }).click();
         await expect(page.locator("[data-stdout]")).toHaveAttribute(
             "value",
             "stored run-pending/logs/run.log\n",
         );
+        // a stream that the run doesn't name, once it has ended
+        await expect(
+            page.locator('[data-log-note="missing"][data-log-stream="stderr"]'),
+        ).toHaveText(/^\s*No standard error\.\s*$/);
+    });
+
+    test("see notes for an empty log and a task that didn't run", async ({
+        page,
+    }) => {
+        await addWesRun({
+            run_id: "run-notes",
+            state: "SYSTEM_ERROR",
+            request,
+            run_log: {
+                stdout: `${wesUrl}/runs/run-notes/files/logs/empty.log`,
+            },
+            task_logs: [{ id: "t1", name: "count" }],
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-notes&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Run Log/ }).click();
+        await expect(
+            page.locator('[data-log-note="empty"][data-log-stream="stdout"]'),
+        ).toHaveText(/^\s*The log is empty\.\s*$/);
+        await page.getByRole("tab", { name: /Task Logs/ }).click();
+        await page.getByText("Click to expand").click();
+        await expect(
+            page.locator('[data-log-note="not-run"][data-log-stream="stdout"]'),
+        ).toHaveText(/^\s*No output: the task didn't run\.\s*$/);
     });
 
     test("view and download a file that a task's system logs name", async ({
@@ -144,6 +195,82 @@ test.describe("members", () => {
         expect(new URL((await download).url()).pathname).toBe(
             `/storage/run-prov/${key}`,
         );
+    });
+
+    test("list the output files of a run without an I/O Schema", async ({
+        page,
+    }) => {
+        await addWesRun({
+            run_id: "run-plain",
+            state: "COMPLETE",
+            request: { ...request, tags: {} },
+            outputs: {
+                count: `${wesUrl}/runs/run-plain/files/outputs/count.txt`,
+                lines: 2,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-plain&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        const download = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Download count.txt" }).click();
+        expect(new URL((await download).url()).pathname).toBe(
+            "/storage/run-plain/outputs/count.txt",
+        );
+        await page.locator("[data-show-json]").click();
+        await expect(page.locator("[data-raw-outputs]")).toHaveAttribute(
+            "value",
+            /"lines": 2/,
+        );
+    });
+
+    test("preview a table among the outputs of a run that failed", async ({
+        page,
+    }) => {
+        await addWesRun({
+            run_id: "run-failed",
+            state: "EXECUTOR_ERROR",
+            request: { ...request, tags: {} },
+            outputs: {
+                counts: `${wesUrl}/runs/run-failed/files/outputs/counts.csv`,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-failed&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        await expect(page.locator('[data-notice="partial"]')).toBeVisible();
+        await expect(
+            page.getByRole("cell", {
+                name: "stored run-failed/outputs/counts.csv",
+            }),
+        ).toBeVisible();
+    });
+
+    test("see another run's files among the outputs only as JSON", async ({
+        page,
+    }) => {
+        await addWesRun({
+            run_id: "run-foreign",
+            state: "COMPLETE",
+            request: { ...request, tags: {} },
+            outputs: {
+                count: `${wesUrl}/runs/run-other/files/outputs/count.txt`,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-foreign&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        await expect(page.locator("[data-raw-outputs]")).toHaveAttribute(
+            "value",
+            /run-other\/files\/outputs\/count\.txt/,
+        );
+        await expect(page.locator("[data-show-json]")).toHaveCount(0);
+        await expect(
+            page.getByRole("button", { name: /^Download / }),
+        ).toHaveCount(0);
     });
 
     test("preview an HTML report in the sandboxed frame", async ({ page }) => {

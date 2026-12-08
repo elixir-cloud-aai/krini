@@ -149,6 +149,24 @@ describe("TokenWesProvider", () => {
         expect(authorizationOf(stub as never)).toBe("Bearer token-1");
     });
 
+    it("says when a log on the run-files route is only its end", async () => {
+        const stub = vi.fn(
+            async (_input: RequestInfo | URL, _init?: RequestInit) =>
+                new Response("cut\nlast line\n", {
+                    status: 206,
+                    headers: { "Content-Range": "bytes 100-113/114" },
+                }),
+        );
+        vi.stubGlobal("fetch", stub);
+        const provider = new TokenWesProvider(wesUrl, async () => "token-1");
+        const log = `${wesUrl}/runs/r1/files/logs/run.log`;
+        await expect(provider.getLog(log)).resolves.toEqual({
+            text: "last line\n",
+            size: 114,
+            truncated: true,
+        });
+    });
+
     it("reads other logs as the Cloud Components do", async () => {
         const stub = vi.fn(
             async (_input: RequestInfo | URL, _init?: RequestInit) =>

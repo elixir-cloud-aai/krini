@@ -127,7 +127,8 @@ of runs that didn't complete are marked as partial.
 - If the tool registry has **no schema** for the tool version any more,
   the page says so and shows the outputs as reported.
 - Runs **without these tags**, such as runs from the plain form, show
-  their outputs as before.
+  their outputs without titles and descriptions (see
+  [Outputs without an I/O Schema](#outputs-without-an-io-schema)).
 
 The tags only help Krini find the schema; they aren't checked, and you
 can change them on runs you start yourself.
@@ -152,10 +153,19 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
   the service's size limit for the inline mode isn't previewed: the page
   asks you to download it instead.
 - **Logs** on the run-files route, in the **Run Log** and **Task Logs**
-  tabs, are read from the inline mode too, but only their last 64 KiB: a
-  longer log starts with a note that only its end is shown, with the
-  log's size. A log that a running run hasn't written yet shows as "Log
-  not available yet" until the run has ended.
+  tabs, are read from the inline mode too, but only their last 64 KiB,
+  from the first full line on (a single long last line is shown cut):
+  under a longer log, a note says how much of it is shown, e.g. "Showing
+  the last 64 KiB of 204 KiB.", or "Showing only the end of the log." if
+  the service doesn't give the log's size.
+  **Download** next to each log downloads the whole log, through a link
+  as for outputs.
+- **Log notes:** standard output and standard error are treated alike.
+  A log that a run or task hasn't written yet shows "Log not available
+  yet." until it has ended; a stream that an ended run doesn't name shows
+  "No standard output." or "No standard error.", a task that never
+  started "No output: the task didn't run.", and an empty log "The log
+  is empty."
 - **Files in task system logs:** URLs of the run's own files on the
   run-files route in a task's system logs (e.g. the task's provenance
   JSON) get **View** and **Download** buttons in the **Task Logs** tab;
@@ -177,6 +187,21 @@ and of those only the end. Outputs named in any other way (e.g.
 `s3://` URIs) are shown with their titles, descriptions and URIs only,
 and a service whose route answers downloads only with a redirect gets
 the message that it offers no download links.
+
+### Outputs without an I/O Schema
+
+For a run without an I/O Schema, such as a run from the plain form, the
+**Outputs** tab lists the outputs once the run has ended, if any of them
+is a file of the run on the service's run-files route (or a list of
+such files), as Snakemake and Nextflow runs often report them. Files get
+**Copy** and **Download** buttons; HTML reports (`.html`, `.htm`) are
+previewed in the sandboxed frame and tables (`.csv`, `.tsv`, `.tab`) as
+a table; other outputs are shown as text or JSON. **Show as JSON**
+switches to the outputs as the service reports them, and back. Outputs
+of a run that didn't complete carry a note that they may be incomplete.
+Files of other runs or services aren't offered: if no output is a file
+of the run, or the run hasn't ended, the tab shows the outputs as the
+service reports them (JSON).
 
 ## Privacy
 
