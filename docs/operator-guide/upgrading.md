@@ -57,10 +57,10 @@ Krini's Content Security Policy no longer allows images from any `https`
 origin, only from the origins of the login providers' logos (see
 [Security headers](deployment.md#security-headers)), so that previews of
 HTML reports load no remote images. Check each provider's `logo`: it
-must be an `https` URL whose host is a domain name (no IP address) and
-that doesn't redirect to another origin, or a path of a file in the
-image's `public/` directory; other logos (e.g. `http` URLs) are no
-longer shown.
+must be an `https` URL whose host is a domain name or an IPv4 address
+and that doesn't redirect to another origin, or a path of a file in the
+image's `public/` directory: logos that redirect to another origin or
+whose host is an IPv6 address are no longer shown.
 
 ## From the branch images to 0.1.0
 
