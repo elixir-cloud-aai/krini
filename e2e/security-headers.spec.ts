@@ -5,8 +5,8 @@
  * Krini's origin; that no page breaks the policy is checked by the
  * fixtures, in every test
  */
-import { expect, login, test } from "./fixtures";
-import { mockHttpsPort } from "./settings";
+import { expect, forgiveProblems, login, test } from "./fixtures";
+import { remoteOrigin } from "./settings";
 
 /**
  * Split a policy into its directives
@@ -77,22 +77,49 @@ test("each page gets a new nonce, which its scripts carry", async ({
     expect(new Set(scriptNonces)).toEqual(new Set([pageNonce]));
 });
 
-test("images may come from https URLs, such as provider logos", async ({
-    page,
-}) => {
+test("images may come from the login providers' logos", async ({ page }) => {
     await page.goto("/auth/login");
-    // the mock services' https origin; the fixtures fail the test on a
-    // policy violation
-    await page.evaluate(async (src) => {
+    // the logo, from the mock services' https origin; the fixtures fail
+    // the test on a policy violation
+    await expect
+        .poll(() =>
+            page
+                .getByRole("img", { name: "Mock IdP" })
+                .evaluate((img: HTMLImageElement) =>
+                    img.complete ? img.naturalWidth : -1,
+                ),
+        )
+        .toBe(1);
+});
+
+test("images from other https origins are refused", async ({
+    page,
+    problems,
+}) => {
+    // previews of HTML reports inherit the policy (krini#160)
+    const remote: string[] = [];
+    await page.context().route(`${remoteOrigin}/**`, (route) => {
+        remote.push(route.request().url());
+        return route.abort();
+    });
+    await page.goto("/auth/login");
+    const loaded = await page.evaluate(async (src) => {
         const image = new Image();
-        const loaded = new Promise((resolve) => {
-            image.onload = resolve;
-            image.onerror = resolve;
+        const done = new Promise<boolean>((resolve) => {
+            image.onload = () => resolve(true);
+            image.onerror = () => resolve(false);
         });
         image.src = src;
         document.body.append(image);
-        await loaded;
-    }, `https://127.0.0.1:${mockHttpsPort}/logo.png`);
+        return done;
+    }, `${remoteOrigin}/image.png`);
+    expect(loaded).toBe(false);
+    expect(remote).toEqual([]);
+    expect(
+        forgiveProblems(problems, (problem) =>
+            problem.startsWith(`CSP violation: img-src ${remoteOrigin}/`),
+        ),
+    ).toBe(1);
 });
 
 test("static files are sent with nosniff", async ({ request }) => {

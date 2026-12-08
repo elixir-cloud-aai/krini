@@ -16,14 +16,25 @@
  * comes from another origin. Styles may be inline, as React, the Cloud
  * Components and their code editor (Ace) set them at runtime. The browser
  * calls the TES and WES services of the registry, whose origins are known
- * only at runtime, hence any `https:` origin for `connect-src`; images may
- * come from any `https:` origin, too, for the logos of the login providers.
+ * only at runtime, hence any `https:` origin for `connect-src`. Images
+ * come only from Krini and the given origins (those of the login
+ * providers' logos, see `imageOrigins`), not from any `https:` origin:
+ * previews of HTML reports, in sandboxed `srcdoc` frames, inherit this
+ * policy, and some browsers (Firefox) load a report's remote responsive
+ * images (`srcset`) despite the stricter policy that the Cloud Components
+ * give the frame, which would tell their sites who opened the report
+ * (krini#160).
  * @param nonce Nonce of the request, base64
  * @param development Whether the app runs with `next dev`, which needs
  * `eval` for its error overlay and WebSockets for its hot reload
+ * @param images Origins that images may come from, besides Krini's
  * @returns The value of the `Content-Security-Policy` header
  */
-function contentSecurityPolicy(nonce: string, development = false): string {
+function contentSecurityPolicy(
+    nonce: string,
+    development = false,
+    images: string[] = [],
+): string {
     const scriptSrc = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
     const connectSrc = ["'self'", "https:"];
     if (development) {
@@ -38,7 +49,7 @@ function contentSecurityPolicy(nonce: string, development = false): string {
         `script-src ${scriptSrc.join(" ")}`,
         "style-src 'self' 'unsafe-inline'",
         // login providers' logos may be `https` URLs (`docs/operator-guide/login.md`)
-        "img-src 'self' https: data: blob:",
+        ["img-src", "'self'", "data:", "blob:", ...images].join(" "),
         "font-src 'self'",
         `connect-src ${connectSrc.join(" ")}`,
         // the syntax checks of the code editor (`src/lib/ace-workers.ts`)
@@ -48,6 +59,29 @@ function contentSecurityPolicy(nonce: string, development = false): string {
         "form-action 'self'",
         "frame-ancestors 'none'",
     ].join("; ");
+}
+
+/**
+ * The origins of the logos that are `https` URLs, for `img-src`
+ *
+ * Paths need no origin (`'self'`); other schemes and URLs that don't
+ * parse are skipped, and so are hosts with characters that a policy
+ * would read as syntax (e.g. `;`, `'`, `,`) and IPv6 addresses: only
+ * letters, digits, `.` and `-`, as internationalised names have after
+ * the URL parser turned them into punycode.
+ * @param logos The logos of the login providers, if any
+ * @returns Each origin once, in the order of the logos
+ */
+function imageOrigins(logos: (string | undefined)[]): string[] {
+    const origins = new Set<string>();
+    for (const logo of logos) {
+        if (!logo || !URL.canParse(logo)) continue;
+        const url = new URL(logo);
+        if (url.protocol !== "https:") continue;
+        if (!/^[a-z0-9.-]+$/.test(url.hostname)) continue;
+        origins.add(url.origin);
+    }
+    return [...origins];
 }
 
 /**
@@ -88,4 +122,4 @@ function securityHeaders(
     return headers;
 }
 
-export { contentSecurityPolicy, createNonce, securityHeaders };
+export { contentSecurityPolicy, createNonce, imageOrigins, securityHeaders };

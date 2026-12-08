@@ -46,6 +46,66 @@ describe("proxy", () => {
         expect(second.headers.get("Content-Security-Policy")).not.toBe(policy);
     });
 
+    it("allows images from the logos' origins on the login page only", () => {
+        vi.stubEnv(
+            "LOGIN_PROVIDERS",
+            JSON.stringify([
+                {
+                    id: "a",
+                    issuer: "https://login.example.org",
+                    clientId: "c",
+                    clientSecret: "s",
+                    logo: "https://login.example.org/logo.png",
+                },
+                {
+                    id: "b",
+                    issuer: "https://idp.example.org",
+                    clientId: "c",
+                    clientSecret: "s",
+                    logo: "/logos/idp.png",
+                },
+            ]),
+        );
+
+        const policy =
+            proxy(
+                new NextRequest("http://localhost:3000/auth/login"),
+            ).headers.get("Content-Security-Policy") ?? "";
+
+        expect(policy).toContain(
+            "img-src 'self' data: blob: https://login.example.org;",
+        );
+        // other pages show no logos, and previews of HTML reports inherit
+        // their policy (krini#160)
+        for (const path of [
+            "/dashboard/workflows/details",
+            "/auth/login/other",
+            "/privacy",
+        ]) {
+            expect(
+                proxy(
+                    new NextRequest(`http://localhost:3000${path}`),
+                ).headers.get("Content-Security-Policy"),
+                path,
+            ).toContain("img-src 'self' data: blob:;");
+        }
+    });
+
+    it("allows images from no other origin without providers", () => {
+        for (const value of [undefined, "not json"]) {
+            vi.stubEnv("LOGIN_PROVIDERS", value);
+
+            const policy =
+                proxy(
+                    new NextRequest("http://localhost:3000/auth/login"),
+                ).headers.get("Content-Security-Policy") ?? "";
+
+            expect(policy, String(value)).toContain(
+                "img-src 'self' data: blob:;",
+            );
+        }
+    });
+
     it("passes the nonce on to the rendering", () => {
         const response = proxy(
             new NextRequest("http://localhost:3000/dashboard"),

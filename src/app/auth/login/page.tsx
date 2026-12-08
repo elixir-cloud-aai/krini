@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { getPublicProviders } from "@/lib/oidc";
 
@@ -40,12 +39,16 @@ function Page() {
             ))}
             <p className="text-sm text-muted-foreground">
                 Before you log in, read what happens with your data:{" "}
-                <Link
+                {/* a link that loads a new page, not a client-side
+                    navigation: only this page's policy allows the logos'
+                    origins, which pages with previews of HTML reports must
+                    not inherit (krini#160) */}
+                <a
                     href="/privacy"
                     className="font-medium underline underline-offset-4"
                 >
                     Privacy notice
-                </Link>
+                </a>
             </p>
         </div>
     );

@@ -50,6 +50,8 @@ const appEnv = {
         {
             id: "mock",
             name: "Mock IdP",
+            // an `https` logo: its origin joins the policy's `img-src`
+            logo: `https://127.0.0.1:${mockHttpsPort}/logo.gif`,
             issuer: mockHttp,
             clientId: client.id,
             clientSecret: client.secret,

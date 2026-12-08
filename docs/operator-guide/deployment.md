@@ -294,7 +294,8 @@ origin in its own CORS settings, and shows logs only up to 2 MiB;
 downloads work either way. Krini never
 sends the token to the storage, and shows HTML files only in a sandboxed
 frame (`sandbox=""`), whose content inherits Krini's Content Security
-Policy.
+Policy and gets a stricter one of its own (see
+[Security headers](#security-headers)).
 
 ## CORS configuration
 
@@ -511,7 +512,7 @@ The Content Security Policy:
 
 ```text
 default-src 'self'; script-src 'self' 'nonce-<new for each response>' 'strict-dynamic';
-style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self';
+style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: [<logo origins> on /auth/login]; font-src 'self';
 connect-src 'self' https:; worker-src 'self'; object-src 'none'; base-uri 'self';
 form-action 'self'; frame-ancestors 'none'
 ```
@@ -525,15 +526,34 @@ form-action 'self'; frame-ancestors 'none'
   built) come from Krini too.
 - **Connections** may go to any `https:` origin, as browsers call the TES
   and WES services of the registry, which are known only at runtime.
-- **Images** may come from any `https:` origin, for the logos of the
-  login providers (`logo` may be an `https` URL, see
-  [Login](login.md#login-providers)).
+- **Images** come from Krini and from `data:` and `blob:` URLs, not from
+  any other site. Only the login page (`/auth/login`, which shows no
+  previews and leaves by loading a new page) also allows the origins of
+  the login providers' logos that are `https` URLs (`<logo origins>`,
+  e.g. `https://login.example.org`; see
+  [Login](login.md#login-providers)). Previews of HTML reports inherit
+  the policy of their page (see **Frames**).
 - **Styles** may be inline, as React and the Cloud Components set them at
   runtime.
 - **Frames:** no site may embed Krini (`frame-ancestors 'none'`). Krini
   embeds no other site either: previews of HTML reports are `srcdoc`
   frames with `sandbox=""` (no scripts, an opaque origin), which
   `default-src 'self'` allows and whose content inherits this policy.
+  The Cloud Components (the run output element of `@elixir-cloud/wes`,
+  in the version Krini vendors) put a stricter policy of their own at
+  the top of each preview, `default-src 'none'; img-src data:; style-src
+  'unsafe-inline'`, and remove the report's own `<meta http-equiv>`
+  elements, so a preview requests nothing from any origin: a report's
+  remote images would otherwise tell their sites who opened it, and
+  when. Some browsers (Firefox) still load a report's remote responsive
+  images (`srcset`, `<picture>`) if the inherited policy allows them,
+  which is why pages with previews allow images from no other origin
+  (Krini's own origin stays allowed there). No
+  policy covers
+  `<link rel="preconnect">` and `<link rel="dns-prefetch">`, which some
+  browsers follow without a request (a DNS lookup, a connection); the
+  Cloud Components don't remove these elements yet. The end-to-end
+  tests check that a preview requests nothing from a remote origin.
 - **Development:** `next dev` adds `'unsafe-eval'` to `script-src` (for its
   error overlay) and `ws:` `wss:` to `connect-src` (for its hot reload).
   Production builds don't.

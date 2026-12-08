@@ -10,11 +10,12 @@ import {
     accessToken,
     addWesRun,
     expect,
+    forgiveProblems,
     login,
     test,
     wesRequests,
 } from "./fixtures";
-import { mockHttpsPort } from "./settings";
+import { mockHttpsPort, remoteOrigin } from "./settings";
 
 const trsUrl = `https://127.0.0.1:${mockHttpsPort}/ga4gh/trs/v2`;
 const wesUrl = `https://127.0.0.1:${mockHttpsPort}/ga4gh/wes/v1`;
@@ -181,6 +182,88 @@ test.describe("members", () => {
             }),
         );
         expect(blocked).toEqual([]);
+    });
+
+    test("preview a report without loading its remote resources", async ({
+        page,
+        problems,
+    }) => {
+        // every request to the remote origin, from any frame; none leaves
+        // the browser
+        const remote: string[] = [];
+        await page.context().route(`${remoteOrigin}/**`, (route) => {
+            remote.push(route.request().url());
+            return route.abort();
+        });
+        // what the browser says, e.g. that a policy refused a resource.
+        // The frame's policy refuses the remote resources on purpose; where
+        // the frame runs the fixture's script (Firefox), the fixture
+        // reports each refusal from the same console message, by a
+        // listener added before this one, so this one forgives it at once
+        // (refusals can come after the test's last step)
+        const consoleMessages: string[] = [];
+        page.on("console", (message) => {
+            consoleMessages.push(message.text());
+            forgiveProblems(problems, (problem) =>
+                problem.includes(remoteOrigin),
+            );
+        });
+        await addWesRun({
+            run_id: "run-remote",
+            state: "COMPLETE",
+            request,
+            outputs: {
+                count: `${wesUrl}/runs/run-remote/files/outputs/count.txt`,
+                report: `${wesUrl}/runs/run-remote/files/outputs/remote.html`,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-remote&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        const preview = page.locator('iframe[title="Report"]').contentFrame();
+        const heading = preview.getByRole("heading", {
+            name: "Remote report of run-remote",
+        });
+        await expect(heading).toBeVisible();
+        // inline styles and `data:` images still render
+        await expect(heading).toHaveCSS("color", "rgb(1, 2, 3)");
+        await expect
+            .poll(() =>
+                preview
+                    .getByRole("img", { name: "inline" })
+                    .evaluate((img: HTMLImageElement) =>
+                        img.complete ? img.naturalWidth : -1,
+                    ),
+            )
+            .toBe(1);
+        // wait until the browser has decided on each remote resource: the
+        // frame's policy refused it (the browser says so on the console),
+        // or it was requested. Connections without a request (preconnect,
+        // DNS prefetch) are out of this test's sight: no policy covers
+        // them, and Playwright's browsers make none. The nested frame isn't
+        // waited for: Chromium names only its origin when it refuses it
+        for (const name of [
+            "image.png",
+            "srcset.png",
+            "source.png",
+            "input.png",
+            "poster.png",
+            "background.png",
+            "style.css",
+            "font.woff2",
+            "prefetch.png",
+        ])
+            await expect
+                .poll(
+                    () =>
+                        [...consoleMessages, ...remote].some((entry) =>
+                            entry.includes(`${remoteOrigin}/${name}`),
+                        ),
+                    { message: `a verdict on ${name}` },
+                )
+                .toBe(true);
+        expect(remote).toEqual([]);
     });
 
     test("see that a report above the service's limit is too large to preview", async ({

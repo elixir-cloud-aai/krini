@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     contentSecurityPolicy,
     createNonce,
+    imageOrigins,
     securityHeaders,
 } from "./security-headers";
 
@@ -50,14 +51,27 @@ describe("contentSecurityPolicy", () => {
         expect(policy["connect-src"]).toEqual(["'self'", "https:"]);
     });
 
-    it("allows the logos of the login providers from https URLs", () => {
+    it("allows images from no other origin by default", () => {
         const policy = directives(contentSecurityPolicy("abc123"));
+
+        // previews of HTML reports inherit the policy (krini#160)
+        expect(policy["img-src"]).toEqual(["'self'", "data:", "blob:"]);
+    });
+
+    it("allows images from the given origins", () => {
+        const policy = directives(
+            contentSecurityPolicy("abc123", false, [
+                "https://login.example.org",
+                "https://cdn.example.org:8443",
+            ]),
+        );
 
         expect(policy["img-src"]).toEqual([
             "'self'",
-            "https:",
             "data:",
             "blob:",
+            "https://login.example.org",
+            "https://cdn.example.org:8443",
         ]);
     });
 
@@ -78,6 +92,53 @@ describe("contentSecurityPolicy", () => {
 
     it("is one line", () => {
         expect(contentSecurityPolicy("abc123")).not.toMatch(/[\r\n]/);
+    });
+});
+
+describe("imageOrigins", () => {
+    it("lists the origins of https logos once each", () => {
+        expect(
+            imageOrigins([
+                "https://login.example.org/logo.png",
+                "https://login.example.org/other.svg",
+                "https://CDN.example.org:8443/a/b.png?x=1#y",
+                "https://idp.example.org:443/logo.png",
+            ]),
+        ).toEqual([
+            "https://login.example.org",
+            "https://cdn.example.org:8443",
+            "https://idp.example.org",
+        ]);
+    });
+
+    it("skips paths, other schemes, invalid URLs and no logo", () => {
+        expect(
+            imageOrigins([
+                undefined,
+                "/logos/login.png",
+                "http://login.example.org/logo.png",
+                "data:image/png;base64,AAAA",
+                "https://",
+                "not a url",
+            ]),
+        ).toEqual([]);
+    });
+
+    it("skips hosts that a policy can't name as they are", () => {
+        expect(
+            imageOrigins([
+                "https://a;b.example.org/logo.png",
+                "https://a'b.example.org/logo.png",
+                "https://a,b.example.org/logo.png",
+                "https://[::1]/logo.png",
+            ]),
+        ).toEqual([]);
+    });
+
+    it("names internationalised hosts in punycode", () => {
+        expect(imageOrigins(["https://bücher.example/logo.png"])).toEqual([
+            "https://xn--bcher-kva.example",
+        ]);
     });
 });
 
