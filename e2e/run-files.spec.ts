@@ -64,6 +64,10 @@ test.describe("members", () => {
         // from the first full line of the end on, with a note under it
         await expect(stderr).toHaveAttribute("value", /^line \d+\n/);
         await expect(stderr).toHaveAttribute("value", /line 20000\n$/);
+        // the whole end of 64 KiB, not only its last lines
+        expect(
+            ((await stderr.getAttribute("value")) ?? "").length,
+        ).toBeGreaterThan(60 * 1024);
         await expect(
             page.locator('[data-log-truncated][data-log-stream="stderr"]'),
         ).toHaveText(/^\s*Showing the last 64 KiB of 204 KiB\.\s*$/);
