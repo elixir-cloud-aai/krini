@@ -258,6 +258,16 @@ test.describe("members", () => {
         await expect(page.locator("[data-copy-link-status]")).toHaveText(
             /^Copied, valid for [34] minutes, until /,
         );
+        // the clipboard holds the link to the storage, not the route's URI;
+        // only Chromium lets a test read the clipboard
+        if (browserName === "chromium") {
+            const copied = await page.evaluate(() =>
+                navigator.clipboard.readText(),
+            );
+            expect(new URL(copied).pathname).toBe(
+                "/storage/run-copy/outputs/count.txt",
+            );
+        }
     });
 
     test("preview a table among the outputs of a run that failed", async ({
