@@ -8,17 +8,17 @@ needs before they are released:
 
 | Tarball | Package | Source |
 | --- | --- | --- |
-| `elixir-cloud-wes-2.0.0-alpha.51-io.45f95c8.tgz` | `@elixir-cloud/wes` | `packages/ecc-client-ga4gh-wes` |
-| `elixir-cloud-design-2.0.0-alpha.51-io.45f95c8.tgz` | `@elixir-cloud/design` | `packages/ecc-utils-design` |
+| `elixir-cloud-wes-2.0.0-alpha.51-io.da6fe1b.tgz` | `@elixir-cloud/wes` | `packages/ecc-client-ga4gh-wes` |
+| `elixir-cloud-design-2.0.0-alpha.51-io.da6fe1b.tgz` | `@elixir-cloud/design` | `packages/ecc-utils-design` |
 
 Both are built from
 [elixir-cloud-aai/cloud-components](https://github.com/elixir-cloud-aai/cloud-components)
-at commit `45f95c8` (head of the integration branch `feat/io-schema`, which holds
-PRs #613, #614, #615, #618 and #622), with `npm run build` and
-`npm pack` in each package. The version in their `package.json` is set to
-`2.0.0-alpha.51-io.45f95c8` (and the WES package's dependency on the
-design package to the same), so that they can't be mistaken for the
-published `2.0.0-alpha.51`. Nothing was published.
+at commit `da6fe1b` (head of the integration branch `feat/io-schema`,
+which holds PRs #613, #614, #615, #618, #622, #624, #631, #632 and #633),
+with `npm run build` and `npm pack` in each package. The version in
+their `package.json` is set to `2.0.0-alpha.51-io.da6fe1b` (and the WES
+package's dependency on the design package to the same), so that they
+can't be mistaken for the published `2.0.0-alpha.51`. Nothing was published.
 
 `package.json` names the WES tarball as a `file:` dependency and the
 design tarball in `overrides`, so that the TES package uses the same
