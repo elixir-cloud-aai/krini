@@ -549,10 +549,11 @@ form-action 'self'; frame-ancestors 'none'
   images (`srcset`, `<picture>`) if the inherited policy allows them,
   which is why pages with previews allow images from no other origin
   (Krini's own origin stays allowed there). No
-  policy covers
-  `<link rel="preconnect">` and `<link rel="dns-prefetch">`, which some
-  browsers follow without a request (a DNS lookup, a connection); the
-  Cloud Components don't remove these elements yet. The end-to-end
+  policy covers `<link rel="preconnect">` and `<link rel="dns-prefetch">`,
+  which some browsers follow without a request (a DNS lookup, a
+  connection), so the Cloud Components also remove every `<link>`
+  element, and templates, frames, objects and embeds, from a report
+  before they show it. The end-to-end
   tests check that a preview requests nothing from a remote origin.
 - **Development:** `next dev` adds `'unsafe-eval'` to `script-src` (for its
   error overlay) and `ws:` `wss:` to `connect-src` (for its hot reload).
