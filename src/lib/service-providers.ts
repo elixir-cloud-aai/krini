@@ -83,13 +83,14 @@ class TokenWesProvider extends RestWesProvider {
      *   as a `LogText` with `truncated` (and the log's `size` if known)
      * @throws Error With a message for the user; `RunFilesHttpError`,
      *   with a numeric `status`, for HTTP errors of the run-files route
+     * @remarks `RestWesProvider` types its `getLog()` as returning a
+     *   string, as it returns whole logs; `WesProvider`, through which the
+     *   Cloud Components call it, allows a `LogText`
+     *   (cloud-components#633), which this override returns for the end
+     *   of a long log. Remove the `@ts-expect-error` once
+     *   `RestWesProvider`'s type allows a `LogText`.
      */
-    // RestWesProvider types its getLog() as returning a string, as it
-    // returns whole logs; WesProvider, through which the Cloud Components
-    // call it, allows a LogText (cloud-components#633), which this override
-    // returns for the end of a long log. Remove this exception once
-    // RestWesProvider's type allows a LogText
-    // @ts-expect-error -- the base class's narrower return type, see above
+    // @ts-expect-error -- the base class's narrower return type, see remarks
     async getLog(url: string): Promise<string | LogText> {
         if (this.runFiles.isRunFile(url)) return this.runFiles.readLog(url);
         return super.getLog(url);

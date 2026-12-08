@@ -617,6 +617,22 @@ describe("RunFilesOutputProvider.readLog", () => {
     });
 
     it.each([
+        ["one line break", "\n"],
+        ["only blank lines", "\n\n \n"],
+    ])("keeps a cut last line that ends with %s", async (_, end) => {
+        const fetch = fetcher(
+            json({}),
+            undefined,
+            partial(`${"x".repeat(100)}${end}`, "bytes 5000-5100/5101"),
+        );
+        await expect(provider(fetch).readLog(file)).resolves.toStrictEqual({
+            text: `${"x".repeat(100)}${end}`,
+            size: 5101,
+            truncated: true,
+        });
+    });
+
+    it.each([
         ["no Content-Range", null],
         ["an unknown Content-Range", "bytes */10"],
     ])("shows a partial answer with %s as an end", async (_, range) => {
@@ -625,7 +641,7 @@ describe("RunFilesOutputProvider.readLog", () => {
             undefined,
             partial("cut line\nline 2\n", range),
         );
-        await expect(provider(fetch).readLog(file)).resolves.toEqual({
+        await expect(provider(fetch).readLog(file)).resolves.toStrictEqual({
             text: "line 2\n",
             truncated: true,
         });

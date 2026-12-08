@@ -24,6 +24,12 @@ can't be mistaken for the published `2.0.0-alpha.51`. Nothing was published.
 design tarball in `overrides`, so that the TES package uses the same
 design package. The `Dockerfile` copies this directory before installing.
 
+Known gap: from cloud-components#624 on, `ecc-utils-design-pagination-link`
+reads `is-active`, but the released `@elixir-cloud/tes` (which gets this
+design package through `overrides`) still sets `isActive` as an
+attribute, so the task list doesn't highlight its current page until a
+TES release that sets the property.
+
 ## Removing it
 
 1. In `package.json`, set `@elixir-cloud/wes` to the released version and
@@ -32,3 +38,7 @@ design package. The `Dockerfile` copies this directory before installing.
    comment) in the `Dockerfile`, and the note in
    `docs/development/index.md`.
 3. Run `bun i` and commit `bun.lock`.
+4. If the released `RestWesProvider` types `getLog()` as returning a
+   `LogText`, remove the `@ts-expect-error` on `TokenWesProvider.getLog()`
+   in `src/lib/service-providers.ts` (the type check then fails until it
+   is removed).

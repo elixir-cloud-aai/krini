@@ -81,7 +81,8 @@ function contentRange(
  *
  * The end is read with one byte more than `LOG_TAIL_BYTES`: if that byte
  * is a line break, the end starts with a full line; else its first line
- * is cut and dropped.
+ * is cut and dropped, unless nothing but whitespace follows it (a long
+ * last line), so that a long log never shows as empty.
  * @param bytes The bytes read
  * @param partial Whether they start after the log's start (a partial
  *   answer whose range is unknown counts as one)
@@ -102,8 +103,9 @@ function tailOf(
         bytes.subarray(Math.max(0, bytes.length - LOG_TAIL_BYTES - 1)),
     );
     const from = text.startsWith("\n") ? 1 : text.indexOf("\n") + 1;
+    const rest = text.slice(from);
     return {
-        text: text.slice(from),
+        text: rest.trim() === "" ? text : rest,
         ...(size === null ? {} : { size }),
         truncated: true,
     };
