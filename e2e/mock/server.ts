@@ -247,7 +247,8 @@ function remoteReport(runId: string): string {
  * `huge` (e.g. `outputs/huge.html`); JSON for `.json` keys; a report with
  * remote resources (`remoteReport`) for keys that end in `remote.html`;
  * HTML for other `.html` keys; numbered lines (about 200 KiB) for
- * `logs/long.log`; else a line that names the file.
+ * `logs/long.log`; nothing for `logs/empty.log`; else a line that names
+ * the file.
  * @param runId ID of the run
  * @param key Key of the file
  * @returns The content
@@ -261,6 +262,7 @@ function runFile(runId: string, key: string): Buffer {
         return Buffer.from(
             `<!doctype html><html><body><h1>Report of ${runId}</h1></body></html>\n`,
         );
+    if (key === "logs/empty.log") return Buffer.alloc(0);
     if (key === "logs/long.log")
         return Buffer.from(
             Array.from({ length: 20_000 }, (_, i) => `line ${i + 1}\n`).join(

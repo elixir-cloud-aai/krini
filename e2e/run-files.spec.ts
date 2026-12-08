@@ -120,6 +120,32 @@ test.describe("members", () => {
         ).toHaveText(/^\s*No standard error\.\s*$/);
     });
 
+    test("see notes for an empty log and a task that didn't run", async ({
+        page,
+    }) => {
+        await addWesRun({
+            run_id: "run-notes",
+            state: "SYSTEM_ERROR",
+            request,
+            run_log: {
+                stdout: `${wesUrl}/runs/run-notes/files/logs/empty.log`,
+            },
+            task_logs: [{ id: "t1", name: "count" }],
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-notes&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Run Log/ }).click();
+        await expect(
+            page.locator('[data-log-note="empty"][data-log-stream="stdout"]'),
+        ).toHaveText(/^\s*The log is empty\.\s*$/);
+        await page.getByRole("tab", { name: /Task Logs/ }).click();
+        await page.getByText("Click to expand").click();
+        await expect(
+            page.locator('[data-log-note="not-run"][data-log-stream="stdout"]'),
+        ).toHaveText(/^\s*No output: the task didn't run\.\s*$/);
+    });
+
     test("view and download a file that a task's system logs name", async ({
         page,
     }) => {
@@ -193,6 +219,29 @@ test.describe("members", () => {
             "value",
             /"lines": 2/,
         );
+    });
+
+    test("preview a table among the outputs of a run that failed", async ({
+        page,
+    }) => {
+        await addWesRun({
+            run_id: "run-failed",
+            state: "EXECUTOR_ERROR",
+            request: { ...request, tags: {} },
+            outputs: {
+                counts: `${wesUrl}/runs/run-failed/files/outputs/counts.csv`,
+            },
+        });
+        await page.goto(
+            "/dashboard/workflows/details?id=run-failed&service=mock-wes",
+        );
+        await page.getByRole("tab", { name: /Outputs/ }).click();
+        await expect(page.locator('[data-notice="partial"]')).toBeVisible();
+        await expect(
+            page.getByRole("cell", {
+                name: "stored run-failed/outputs/counts.csv",
+            }),
+        ).toBeVisible();
     });
 
     test("see another run's files among the outputs only as JSON", async ({
