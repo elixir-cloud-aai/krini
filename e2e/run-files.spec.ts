@@ -405,8 +405,8 @@ test.describe("members", () => {
         await expect(preview.locator("link")).toHaveCount(0);
         // wait until the browser has decided on each other remote
         // resource: the frame's policy refused it (the browser says so on
-        // the console), or it was requested. The nested frame isn't
-        // waited for: Chromium names only its origin when it refuses it
+        // the console), or it was requested. The nested frame is removed
+        // with the links (cloud-components#635)
         for (const name of [
             "image.png",
             "srcset.png",

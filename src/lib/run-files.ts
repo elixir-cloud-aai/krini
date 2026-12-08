@@ -34,6 +34,10 @@ import { getAccessToken, type TokenSource } from "@/lib/access-token";
 /** A link from the route's JSON mode, with its expiry if the service names one */
 type Link = { url: string; expiresAt?: Date };
 
+/** An RFC 3339 timestamp, with its time zone (`Z` or an offset) */
+const RFC3339 =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
+
 /** How long a request to the route or the storage may take */
 export const RUN_FILES_TIMEOUT_MS = 30_000;
 
@@ -605,10 +609,12 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         const link = new URL(url);
         if (link.protocol !== "https:" || link.username || link.password)
             throw new Error("the service's answer has no https link");
-        // an expiry that isn't a date is left out, not an error: the link
-        // still works
+        // an expiry that isn't an RFC 3339 timestamp with a time zone is
+        // left out, not an error: the link still works
         const expiresAt =
-            typeof expires === "string" ? new Date(expires) : undefined;
+            typeof expires === "string" && RFC3339.test(expires)
+                ? new Date(expires)
+                : undefined;
         return expiresAt && !Number.isNaN(expiresAt.getTime())
             ? { url, expiresAt }
             : { url };

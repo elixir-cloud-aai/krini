@@ -86,6 +86,9 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
         ["a null expiry", { expires_at: null }],
         ["an expiry that isn't a date", { expires_at: "soon" }],
         ["an expiry that isn't a string", { expires_at: 900 }],
+        ["a lifetime as a string", { expires_at: "900" }],
+        ["a date without a time", { expires_at: "Dec 6" }],
+        ["a time without a zone", { expires_at: "2026-12-06T20:00:00" }],
     ])("returns the link alone for %s", async (_, extra) => {
         const fetch = fetcher(json({ url: presigned, ...extra }));
         await expect(provider(fetch).getDownloadUrl(file)).resolves.toBe(
