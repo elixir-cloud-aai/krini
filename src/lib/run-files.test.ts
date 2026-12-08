@@ -71,6 +71,16 @@ describe("RunFilesOutputProvider.getDownloadUrl", () => {
         });
     });
 
+    it("passes an expiry in the past on, for the Cloud Components to refuse", async () => {
+        const fetch = fetcher(
+            json({ url: presigned, expires_at: "2000-01-01T00:00:00Z" }),
+        );
+        await expect(provider(fetch).getDownloadUrl(file)).resolves.toEqual({
+            url: presigned,
+            expiresAt: new Date("2000-01-01T00:00:00Z"),
+        });
+    });
+
     it.each([
         ["no expiry", {}],
         ["a null expiry", { expires_at: null }],

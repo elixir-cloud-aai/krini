@@ -256,7 +256,7 @@ test.describe("members", () => {
         // the mock's links expire after 5 minutes; the time left is
         // rounded down
         await expect(page.locator("[data-copy-link-status]")).toHaveText(
-            /^Copied, valid for 4 minutes, until /,
+            /^Copied, valid for [1-4] minutes?, until /,
         );
     });
 

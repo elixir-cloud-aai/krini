@@ -31,6 +31,9 @@ import type {
 } from "@elixir-cloud/wes/providers";
 import { getAccessToken, type TokenSource } from "@/lib/access-token";
 
+/** A link from the route's JSON mode, with its expiry if the service names one */
+type Link = { url: string; expiresAt?: Date };
+
 /** How long a request to the route or the storage may take */
 export const RUN_FILES_TIMEOUT_MS = 30_000;
 
@@ -553,10 +556,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         }
     }
 
-    private async link(
-        uri: string,
-        signal?: AbortSignal,
-    ): Promise<{ url: string; expiresAt?: Date }> {
+    private async link(uri: string, signal?: AbortSignal): Promise<Link> {
         this.check(uri);
         const headers = new Headers({ Accept: "application/json" });
         const limit = deadline(signal);
@@ -574,7 +574,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         headers: Headers,
         limited: AbortSignal,
         signal?: AbortSignal,
-    ): Promise<{ url: string; expiresAt?: Date }> {
+    ): Promise<Link> {
         const late = "the service didn't answer in time";
         let response: Response;
         try {
