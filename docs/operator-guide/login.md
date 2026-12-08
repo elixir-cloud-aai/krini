@@ -51,7 +51,7 @@ fields:
 | `clientId` | yes | Client ID of Krini at the provider |
 | `clientSecret` | yes | Client secret of Krini at the provider |
 | `name` | no | Name on the login page; the `id` if not set |
-| `logo` | no | Logo on the login page: an `https` URL whose host has only letters, digits, `.` and `-` (a domain name or an IPv4 address, no IPv6 address) and that doesn't redirect to another origin, as Krini's Content Security Policy allows images only from the logo's own origin (see [Security headers](deployment.md#security-headers)), or a path of a file in the image's `public/` directory |
+| `logo` | no | Logo on the login page: an `https` URL whose host has only letters, digits, `.` and `-` (a domain name or an IPv4 address, no IPv6 address) and that doesn't redirect to another origin, as Krini's Content Security Policy allows the logo's own origin for images on the login page only (see [Security headers](deployment.md#security-headers)), or a path of a file in the image's `public/` directory |
 | `scopes` | no | Scopes to request; `["openid", "profile", "email", "offline_access"]` if not set. If you set them, include `openid` and `offline_access`, and the scope that releases the groups, if the provider needs one (see [Registering Krini with a login provider](#registering-krini-with-a-login-provider)) |
 | `groupsClaim` | no | Claim with the user's groups, for the [access tiers](#access-tiers), e.g. `groups` |
 | `groupsFromUserinfo` | no | Whether to read the groups from the user info (`true`, the default) or from the ID token (`false`) |

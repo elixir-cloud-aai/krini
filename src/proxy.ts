@@ -14,6 +14,9 @@ import {
     imageOrigins,
 } from "@/lib/security-headers";
 
+/** The page that shows the login providers' logos */
+const LOGIN_PAGE = "/auth/login";
+
 /**
  * Redirect requests at other hosts permanently (308, which keeps the
  * method; not cached) to `APP_ORIGIN`; add the Content Security Policy to
@@ -35,8 +38,12 @@ export function proxy(request: NextRequest): NextResponse {
     const policy = contentSecurityPolicy(
         nonce,
         process.env.NODE_ENV === "development",
-        // the login page shows the providers' logos
-        imageOrigins(getLoginProviders().map(({ logo }) => logo)),
+        // only the login page shows the providers' logos: other pages
+        // allow no other origin, as previews of HTML reports inherit their
+        // policy (krini#160)
+        request.nextUrl.pathname === LOGIN_PAGE
+            ? imageOrigins(getLoginProviders().map(({ logo }) => logo))
+            : [],
     );
 
     const requestHeaders = new Headers(request.headers);

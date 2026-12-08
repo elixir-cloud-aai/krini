@@ -512,7 +512,7 @@ The Content Security Policy:
 
 ```text
 default-src 'self'; script-src 'self' 'nonce-<new for each response>' 'strict-dynamic';
-style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: <logo origins>; font-src 'self';
+style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: [<logo origins> on /auth/login]; font-src 'self';
 connect-src 'self' https:; worker-src 'self'; object-src 'none'; base-uri 'self';
 form-action 'self'; frame-ancestors 'none'
 ```
@@ -526,11 +526,13 @@ form-action 'self'; frame-ancestors 'none'
   built) come from Krini too.
 - **Connections** may go to any `https:` origin, as browsers call the TES
   and WES services of the registry, which are known only at runtime.
-- **Images** come from Krini, from `data:` and `blob:` URLs, and from
-  the origins of the login providers' logos that are `https` URLs
-  (`<logo origins>`, e.g. `https://login.example.org`; see
-  [Login](login.md#login-providers)), not from any other site. Previews
-  of HTML reports inherit this policy (see **Frames**).
+- **Images** come from Krini and from `data:` and `blob:` URLs, not from
+  any other site. Only the login page (`/auth/login`, which shows no
+  previews and leaves by loading a new page) also allows the origins of
+  the login providers' logos that are `https` URLs (`<logo origins>`,
+  e.g. `https://login.example.org`; see
+  [Login](login.md#login-providers)). Previews of HTML reports inherit
+  the policy of their page (see **Frames**).
 - **Styles** may be inline, as React and the Cloud Components set them at
   runtime.
 - **Frames:** no site may embed Krini (`frame-ancestors 'none'`). Krini
@@ -545,8 +547,8 @@ form-action 'self'; frame-ancestors 'none'
   remote images would otherwise tell their sites who opened it, and
   when. Some browsers (Firefox) still load a report's remote responsive
   images (`srcset`, `<picture>`) if the inherited policy allows them,
-  which is why this policy allows no other origin than the logos'
-  (Krini's own origin and the logos' origins stay allowed there). No
+  which is why pages with previews allow images from no other origin
+  (Krini's own origin stays allowed there). No
   policy covers
   `<link rel="preconnect">` and `<link rel="dns-prefetch">`, which some
   browsers follow without a request (a DNS lookup, a connection); the

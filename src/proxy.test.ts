@@ -46,7 +46,7 @@ describe("proxy", () => {
         expect(second.headers.get("Content-Security-Policy")).not.toBe(policy);
     });
 
-    it("allows images from the origins of the providers' logos", () => {
+    it("allows images from the logos' origins on the login page only", () => {
         vi.stubEnv(
             "LOGIN_PROVIDERS",
             JSON.stringify([
@@ -75,6 +75,20 @@ describe("proxy", () => {
         expect(policy).toContain(
             "img-src 'self' data: blob: https://login.example.org;",
         );
+        // other pages show no logos, and previews of HTML reports inherit
+        // their policy (krini#160)
+        for (const path of [
+            "/dashboard/workflows/details",
+            "/auth/login/other",
+            "/privacy",
+        ]) {
+            expect(
+                proxy(
+                    new NextRequest(`http://localhost:3000${path}`),
+                ).headers.get("Content-Security-Policy"),
+                path,
+            ).toContain("img-src 'self' data: blob:;");
+        }
     });
 
     it("allows images from no other origin without providers", () => {

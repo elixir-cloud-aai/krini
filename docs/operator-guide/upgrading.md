@@ -54,7 +54,8 @@ they are. A proxy in front of Krini must pass on the `Host` header of the
 browser's request.
 
 Krini's Content Security Policy no longer allows images from any `https`
-origin, only from the origins of the login providers' logos (see
+origin: on the login page only from the origins of the login providers'
+logos, elsewhere from none (see
 [Security headers](deployment.md#security-headers)), so that previews of
 HTML reports load no remote images. Check each provider's `logo`: it
 must be an `https` URL whose host is a domain name or an IPv4 address
