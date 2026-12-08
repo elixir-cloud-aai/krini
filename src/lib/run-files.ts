@@ -24,7 +24,11 @@
  * previews and logs then read the file from its link, which works only if
  * the storage allows cross-origin reads.
  */
-import type { LogText, WesOutputProvider } from "@elixir-cloud/wes/providers";
+import type {
+    DownloadLink,
+    LogText,
+    WesOutputProvider,
+} from "@elixir-cloud/wes/providers";
 import { getAccessToken, type TokenSource } from "@/lib/access-token";
 
 /** How long a request to the route or the storage may take */
@@ -242,11 +246,15 @@ export class RunFilesOutputProvider implements WesOutputProvider {
     /**
      * Get a link that downloads an output file
      * @param uri URL of the file on the service's run-files route
-     * @returns The short-lived https link to the file in the storage
+     * @returns The short-lived https link to the file in the storage:
+     *   with its expiry (`expiresAt`, from which the Cloud Components say
+     *   how long a copied link works) if the service names a valid
+     *   `expires_at`, else the link alone
      * @throws Error With a message for the user
      */
-    async getDownloadUrl(uri: string): Promise<string> {
-        return this.link(uri);
+    async getDownloadUrl(uri: string): Promise<string | DownloadLink> {
+        const link = await this.link(uri);
+        return link.expiresAt ? link : link.url;
     }
 
     /**
@@ -404,7 +412,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         uri: string,
         signal?: AbortSignal,
     ): Promise<Response> {
-        const url = await this.link(uri, signal);
+        const { url } = await this.link(uri, signal);
         const limit = deadline(signal);
         try {
             return await this.fetch(url, {
@@ -545,7 +553,10 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         }
     }
 
-    private async link(uri: string, signal?: AbortSignal): Promise<string> {
+    private async link(
+        uri: string,
+        signal?: AbortSignal,
+    ): Promise<{ url: string; expiresAt?: Date }> {
         this.check(uri);
         const headers = new Headers({ Accept: "application/json" });
         const limit = deadline(signal);
@@ -563,7 +574,7 @@ export class RunFilesOutputProvider implements WesOutputProvider {
         headers: Headers,
         limited: AbortSignal,
         signal?: AbortSignal,
-    ): Promise<string> {
+    ): Promise<{ url: string; expiresAt?: Date }> {
         const late = "the service didn't answer in time";
         let response: Response;
         try {
@@ -587,12 +598,19 @@ export class RunFilesOutputProvider implements WesOutputProvider {
             rethrowAbort(err, signal, limited, late);
             return null;
         });
-        const url = (body as { url?: unknown } | null)?.url;
+        const { url, expires_at: expires } =
+            (body as { url?: unknown; expires_at?: unknown } | null) ?? {};
         if (typeof url !== "string" || !URL.canParse(url))
             throw new Error("the service's answer has no https link");
         const link = new URL(url);
         if (link.protocol !== "https:" || link.username || link.password)
             throw new Error("the service's answer has no https link");
-        return url;
+        // an expiry that isn't a date is left out, not an error: the link
+        // still works
+        const expiresAt =
+            typeof expires === "string" ? new Date(expires) : undefined;
+        return expiresAt && !Number.isNaN(expiresAt.getTime())
+            ? { url, expiresAt }
+            : { url };
     }
 }
