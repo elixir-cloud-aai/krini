@@ -11,6 +11,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
 import { useTESStore } from "@/stores/tes";
 
 function TESServerList() {
@@ -106,13 +107,24 @@ function TESServerList() {
             >
                 <SelectGroup>
                     {servers.map((server) => (
-                        <SelectItem key={server.id} value={server.url}>
-                            <span
-                                className="block truncate"
-                                title={server.name}
-                            >
-                                {server.name}
-                            </span>
+                        <SelectItem
+                            key={server.id}
+                            value={server.url}
+                            disabled={!server.browserReachable}
+                        >
+                            <div className="flex flex-col min-w-0">
+                                <span
+                                    className="block truncate"
+                                    title={server.name}
+                                >
+                                    {server.name}
+                                </span>
+                                {!server.browserReachable && (
+                                    <span className="text-xs text-muted-foreground">
+                                        {BROWSER_UNREACHABLE_REASON}
+                                    </span>
+                                )}
+                            </div>
                         </SelectItem>
                     ))}
                 </SelectGroup>

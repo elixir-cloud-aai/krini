@@ -14,7 +14,9 @@
  *   word count example of the GA4GH I/O Schema, `word-count.schema.json`)
  *   over `https` with a self-signed certificate,
  *   which the browser calls directly, as with real services, and which
- *   allow the app's origin (CORS);
+ *   allow the app's origin (CORS); and a WES and a TES service below
+ *   `/no-cors/` that allow no browser (no CORS headers), as services
+ *   behind a gateway, which the app shows but doesn't offer;
  * - `/mock/requests`, `/mock/tes-requests` and `/mock/reset` to inspect and
  *   clear the requests that the WES and TES services received;
  * - `/mock/refresh` to set how the provider answers refresh token grants
@@ -100,6 +102,8 @@ const wesUrl = `https://127.0.0.1:${httpsPort}/ga4gh/wes/v1`;
 const storagePrefix = "/storage/";
 const tesUrl = `https://127.0.0.1:${httpsPort}/ga4gh/tes/v1`;
 const trsUrl = `https://127.0.0.1:${httpsPort}/ga4gh/trs/v2`;
+/** Prefix of the services that allow no browser (no CORS) */
+const noCorsPrefix = "/no-cors";
 const wordCountSchema: unknown = JSON.parse(
     readFileSync(join(import.meta.dirname, "word-count.schema.json"), "utf8"),
 );
@@ -137,6 +141,18 @@ const services = [
         name: "Mock TRS",
         type: { group: "org.ga4gh", artifact: "trs", version: "2.0.1" },
         url: trsUrl,
+    },
+    {
+        id: "no-cors-wes",
+        name: "Internal WES",
+        type: { group: "org.ga4gh", artifact: "wes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${noCorsPrefix}/ga4gh/wes/v1`,
+    },
+    {
+        id: "no-cors-tes",
+        name: "Internal TES",
+        type: { group: "org.ga4gh", artifact: "tes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${noCorsPrefix}/ga4gh/tes/v1`,
     },
     {
         id: "plain-tes",
@@ -677,6 +693,19 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         "Access-Control-Expose-Headers": "Content-Disposition, Content-Range",
         Vary: "Origin",
     };
+
+    // services that allow no browser: preflights succeed without CORS
+    // headers; the app's server reads the WES service's service info
+    if (url.pathname.startsWith(`${noCorsPrefix}/`)) {
+        if (req.method === "OPTIONS") return send(res, 204, undefined, {});
+        if (
+            req.method === "GET" &&
+            url.pathname === `${noCorsPrefix}/ga4gh/wes/v1/service-info`
+        )
+            return send(res, 200, serviceInfo, {});
+        return send(res, 404, { msg: "not found" }, {});
+    }
+
     if (req.method === "OPTIONS") return send(res, 204, undefined, cors);
 
     // the login provider's logo (`logo` in `playwright.config.ts`)
