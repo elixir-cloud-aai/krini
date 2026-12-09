@@ -1,7 +1,11 @@
 import axios from "axios";
 import { NextResponse } from "next/server";
 import { axiosBase, deadline } from "@/lib/axios";
-import { WES_REQUEST, withBrowserAccess } from "@/lib/browser-access";
+import {
+    type BrowserAccess,
+    WES_REQUEST,
+    withBrowserAccess,
+} from "@/lib/browser-access";
 import {
     allowedServiceUrl,
     fetchRegistryServices,
@@ -27,7 +31,7 @@ type ProbedWESServer = WESService & {
     serviceInfo: WESServiceInfo | null;
 };
 
-type CachedWESServer = ProbedWESServer & { browserReachable: boolean };
+type CachedWESServer = ProbedWESServer & { browserAccess: BrowserAccess };
 
 let cache: {
     data: CachedWESServer[];
@@ -115,7 +119,7 @@ async function probeWithConcurrencyLimit<T>(
 
 /**
  * Read the registry and probe its WES services, in registry order, those
- * that browsers can't reach last
+ * that are currently unavailable or that browsers can't reach last
  */
 async function loadServers(): Promise<CachedWESServer[]> {
     const services = await fetchRegistryServices();

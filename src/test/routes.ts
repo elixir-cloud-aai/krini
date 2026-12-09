@@ -63,20 +63,20 @@ const allowingPreflight = {
 
 /**
  * Mock the CORS preflights of the services: each allows the app's origin,
- * except the hosts in `refusing`; import it after `setUp()`
+ * except the hosts in `refusing` and `failing`; import it after `setUp()`
  * @param refusing Host names of services that allow no browser
+ * @param failing Host names of services that answer with `503`
  * @returns The spy of the preflights
  */
-async function preflights(refusing: string[] = []) {
-    return vi
-        .spyOn(await http(), "options")
-        .mockImplementation(async (url) => ({
-            status: 204,
-            headers: refusing.includes(new URL(url).hostname)
-                ? {}
-                : allowingPreflight,
+async function preflights(refusing: string[] = [], failing: string[] = []) {
+    return vi.spyOn(await http(), "options").mockImplementation(async (url) => {
+        const host = new URL(url).hostname;
+        return {
+            status: failing.includes(host) ? 503 : 204,
+            headers: refusing.includes(host) ? {} : allowingPreflight,
             data: "",
-        }));
+        };
+    });
 }
 
 /**
