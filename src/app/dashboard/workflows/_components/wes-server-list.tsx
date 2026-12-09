@@ -17,7 +17,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
+import { UNAVAILABLE_REASON } from "@/lib/service-availability";
 import { useWESStore } from "@/stores/wes";
 
 function WESServerList() {
@@ -29,6 +29,11 @@ function WESServerList() {
     const setSelectedServer = useWESStore((state) => state.setSelectedServer);
 
     const [loading, setLoading] = useState(!serversLoaded);
+
+    // services that refuse the browser (CORS) aren't offered at all
+    const offered = servers.filter(
+        (server) => server.browserAccess !== "refused",
+    );
     const [error, setError] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -121,7 +126,7 @@ function WESServerList() {
             onValueChange={(value) => {
                 if (value != null) setSelectedServer(value);
             }}
-            items={servers.map((server) => ({
+            items={offered.map((server) => ({
                 value: server.url,
                 label: server.name,
             }))}
@@ -154,7 +159,10 @@ function WESServerList() {
                             Refresh
                         </Button>
                     </div>
-                    {servers.map((server) => {
+                    {offered.map((server) => {
+                        const available =
+                            server.health.status === "ok" &&
+                            server.browserAccess !== "unavailable";
                         const info = server.serviceInfo;
                         const workflowTypes =
                             info?.workflow_type_versions ?? {};
@@ -171,10 +179,7 @@ function WESServerList() {
                             <SelectItem
                                 key={server.id}
                                 value={server.url}
-                                disabled={
-                                    server.health.status !== "ok" ||
-                                    server.browserReachable === false
-                                }
+                                disabled={!available}
                             >
                                 <div className="flex items-center justify-between gap-2 w-full">
                                     <div className="flex flex-col flex-1 min-w-0">
@@ -185,15 +190,11 @@ function WESServerList() {
                                             {server.name}
                                         </span>
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                            {server.browserReachable !==
-                                            false ? (
-                                                <span>
-                                                    Health:{" "}
-                                                    {server.health.status}
-                                                </span>
+                                            {available ? (
+                                                <span>Health: ok</span>
                                             ) : (
                                                 <span>
-                                                    {BROWSER_UNREACHABLE_REASON}
+                                                    {UNAVAILABLE_REASON}
                                                 </span>
                                             )}
                                             {server.health.status ===

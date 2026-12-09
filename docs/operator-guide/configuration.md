@@ -126,9 +126,9 @@ PRIVACY_LOGIN_NOTICE_URL=
   selected service directly, so a service that doesn't allow
   `APP_ORIGIN` in its CORS settings (e.g. one that sits behind a
   gateway) fails there with "Failed to fetch". With the check, the
-  selectors still list such services, last and greyed out with the
-  reason "not reachable from the browser", but don't
-  let users select them. On by default; `false` switches it off, for
+  selectors hide such services, and list services whose check fails for
+  now (e.g. a server error) last, greyed out with the reason "currently
+  unavailable". On by default; `false` switches it off, for
   deployments whose services are all known to allow Krini's origin. See [Browser
   check](deployment.md#browser-check).
 

@@ -27,19 +27,27 @@ test.describe("anonymous visitors", () => {
             .getByRole("link", { name: "Workflows", exact: true })
             .click();
         await page.getByRole("combobox").click();
-        // only the https entries; the http entry and the TES are dropped
-        await expect(page.getByRole("option")).toHaveCount(2);
-        // the service that allows no browser (CORS) last, not selectable
+        // only the https entries; the http entry and the TES are dropped,
+        // and the service that allows no browser (CORS) is hidden
+        await expect(page.getByRole("option")).toHaveCount(3);
         await expect(page.getByRole("option").first()).toContainText(
             "Mock WES",
         );
-        const internal = page.getByRole("option").nth(1);
-        await expect(internal).toContainText("Internal WES");
-        await expect(internal).toContainText("not reachable from the browser");
-        await expect(internal).toHaveAttribute("aria-disabled", "true");
-        await internal.click({ force: true });
+        await expect(
+            page.getByRole("option", { name: /Internal/ }),
+        ).toHaveCount(0);
+        // a service without an answer to its preflight stays selectable
+        const silent = page.getByRole("option").nth(1);
+        await expect(silent).toContainText("Silent WES");
+        await expect(silent).not.toHaveAttribute("aria-disabled", "true");
+        // a service whose preflight fails for now: last, not selectable
+        const failing = page.getByRole("option").nth(2);
+        await expect(failing).toContainText("Failing WES");
+        await expect(failing).toContainText("currently unavailable");
+        await expect(failing).toHaveAttribute("aria-disabled", "true");
+        await failing.click({ force: true });
         await expect(page.getByRole("combobox")).not.toContainText(
-            "Internal WES",
+            "Failing WES",
         );
 
         // the mock WES has a port: the info page accepts it like the list
@@ -52,19 +60,27 @@ test.describe("anonymous visitors", () => {
     test("can browse the TES services of the registry", async ({ page }) => {
         await page.goto("/dashboard/tasks");
         await page.getByRole("combobox").click();
-        // only the https entries; the http entry and the WES are dropped
-        await expect(page.getByRole("option")).toHaveCount(2);
-        // the service that allows no browser (CORS) last, not selectable
+        // only the https entries; the http entry and the WES are dropped,
+        // and the service that allows no browser (CORS) is hidden
+        await expect(page.getByRole("option")).toHaveCount(3);
         await expect(page.getByRole("option").first()).toContainText(
             "Mock TES",
         );
-        const internal = page.getByRole("option").nth(1);
-        await expect(internal).toContainText("Internal TES");
-        await expect(internal).toContainText("not reachable from the browser");
-        await expect(internal).toHaveAttribute("aria-disabled", "true");
-        await internal.click({ force: true });
+        await expect(
+            page.getByRole("option", { name: /Internal/ }),
+        ).toHaveCount(0);
+        // a service without an answer to its preflight stays selectable
+        const silent = page.getByRole("option").nth(1);
+        await expect(silent).toContainText("Silent TES");
+        await expect(silent).not.toHaveAttribute("aria-disabled", "true");
+        // a service whose preflight fails for now: last, not selectable
+        const failing = page.getByRole("option").nth(2);
+        await expect(failing).toContainText("Failing TES");
+        await expect(failing).toContainText("currently unavailable");
+        await expect(failing).toHaveAttribute("aria-disabled", "true");
+        await failing.click({ force: true });
         await expect(page.getByRole("combobox")).not.toContainText(
-            "Internal TES",
+            "Failing TES",
         );
     });
 
@@ -87,6 +103,16 @@ test.describe("anonymous visitors", () => {
         await expect(
             page.getByText(
                 "The service of this task is not reachable from the browser.",
+            ),
+        ).toBeVisible();
+
+        // nor is a service that fails for now
+        await page.goto(
+            "/dashboard/tasks/details?id=task-1&service=failing-tes",
+        );
+        await expect(
+            page.getByText(
+                "The service of this task is currently unavailable.",
             ),
         ).toBeVisible();
 

@@ -3,7 +3,10 @@ import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { useTESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
-import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
+import {
+    BROWSER_UNREACHABLE_REASON,
+    UNAVAILABLE_REASON,
+} from "@/lib/service-availability";
 import { useTESStore } from "@/stores/tes";
 import { TESServerList } from "./tes-server-list";
 
@@ -51,8 +54,13 @@ export function ECCClientGa4ghTesTaskClient({
         ? servers.find((server) => server.id === serviceId)
         : undefined;
 
-    // a link to a service that the selector doesn't offer
-    const blocked = linked?.browserReachable === false;
+    // a link to a service that the selector doesn't offer: why not
+    const blocked =
+        linked?.browserAccess === "refused"
+            ? BROWSER_UNREACHABLE_REASON
+            : linked?.browserAccess === "unavailable"
+              ? UNAVAILABLE_REASON
+              : undefined;
 
     useEffect(() => {
         if (linked && !blocked && linked.url !== selectedServer)
@@ -70,7 +78,7 @@ export function ECCClientGa4ghTesTaskClient({
     if (blocked) {
         return (
             <p className="p-4 text-sm text-muted-foreground text-center">
-                The service of this task is {BROWSER_UNREACHABLE_REASON}.
+                The service of this task is {blocked}.
             </p>
         );
     }

@@ -25,7 +25,8 @@ export const useWESStore = create<WESStore>((set, get) => ({
             selectedServer: servers.some(
                 (server) =>
                     server.url === state.selectedServer &&
-                    server.browserReachable === false,
+                    server.browserAccess !== undefined &&
+                    server.browserAccess !== "ok",
             )
                 ? null
                 : state.selectedServer,

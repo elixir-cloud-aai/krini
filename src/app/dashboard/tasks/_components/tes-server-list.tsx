@@ -11,7 +11,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
+import { UNAVAILABLE_REASON } from "@/lib/service-availability";
 import { useTESStore } from "@/stores/tes";
 
 function TESServerList() {
@@ -23,6 +23,11 @@ function TESServerList() {
     const setSelectedServer = useTESStore((state) => state.setSelectedServer);
 
     const [loading, setLoading] = useState(!serversLoaded);
+
+    // services that refuse the browser (CORS) aren't offered at all
+    const offered = servers.filter(
+        (server) => server.browserAccess !== "refused",
+    );
 
     useEffect(() => {
         if (serversLoaded) {
@@ -89,7 +94,7 @@ function TESServerList() {
                 if (value != null) setSelectedServer(value);
             }}
             items={[
-                ...servers.map((server) => ({
+                ...offered.map((server) => ({
                     value: server.url,
                     label: server.name,
                 })),
@@ -106,11 +111,11 @@ function TESServerList() {
                 className="min-w-87.5 max-w-[min(90vw,480px)]"
             >
                 <SelectGroup>
-                    {servers.map((server) => (
+                    {offered.map((server) => (
                         <SelectItem
                             key={server.id}
                             value={server.url}
-                            disabled={server.browserReachable === false}
+                            disabled={server.browserAccess === "unavailable"}
                         >
                             <div className="flex flex-col min-w-0">
                                 <span
@@ -119,9 +124,9 @@ function TESServerList() {
                                 >
                                     {server.name}
                                 </span>
-                                {server.browserReachable === false && (
+                                {server.browserAccess === "unavailable" && (
                                     <span className="text-xs text-muted-foreground">
-                                        {BROWSER_UNREACHABLE_REASON}
+                                        {UNAVAILABLE_REASON}
                                     </span>
                                 )}
                             </div>
