@@ -17,11 +17,9 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useRecheck } from "@/hooks/use-recheck";
 import { UNAVAILABLE_REASON } from "@/lib/service-availability";
 import { useWESStore } from "@/stores/wes";
-
-/** Interval of the checks of services that fail for now */
-const RECHECK_INTERVAL = 60_000;
 
 function WESServerList() {
     const servers = useWESStore((state) => state.servers);
@@ -86,20 +84,16 @@ function WESServerList() {
         void fetchServers(false);
     }, [serversLoaded, fetchServers]);
 
-    // services that fail for now are asked again after the minute that
-    // Krini's server keeps the list
-    const anyUnavailable = offered.some(
-        (server) =>
-            server.health.status !== "ok" ||
-            server.browserAccess === "unavailable",
+    // services that fail for now are asked again
+    const reload = useCallback(() => fetchServers(true), [fetchServers]);
+    useRecheck(
+        offered.some(
+            (server) =>
+                server.health.status !== "ok" ||
+                server.browserAccess === "unavailable",
+        ),
+        reload,
     );
-    useEffect(() => {
-        if (!anyUnavailable) return;
-        const timer = setInterval(() => {
-            void fetchServers(true);
-        }, RECHECK_INTERVAL);
-        return () => clearInterval(timer);
-    }, [anyUnavailable, fetchServers]);
 
     const handleRetry = () => {
         setLoading(true);

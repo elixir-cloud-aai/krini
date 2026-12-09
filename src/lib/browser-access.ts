@@ -52,16 +52,6 @@ export const WES_REQUEST: BrowserRequest = {
     headers: ["authorization"],
 };
 
-/*
- * `BrowserAccess`, whether a browser at Krini's origin can use a service:
- * - `ok`: the preflight allows the request, or it got no answer, or the
- *   service wasn't checked: selectable;
- * - `unavailable`: the preflight failed for now (`5xx`, `408`, `429`):
- *   shown greyed out;
- * - `refused`: the answer doesn't allow the request: hidden.
- */
-export type { BrowserAccess };
-
 /** Result of a preflight: the access, and how long to keep it */
 type Check = { access: BrowserAccess; ttl: number };
 
@@ -217,8 +207,8 @@ export async function browserAccess(
  * Check which services a browser can reach, at most eight at a time
  * @param services Services with their base URL
  * @param request The request whose preflight decides
- * @param skip Services not to check (they count as `ok`), e.g. those
- *   already shown as unavailable for another reason
+ * @param unavailable Services not to check, as they are unavailable for
+ *   another reason (e.g. a failing health check), also with the check off
  * @returns The services with `browserAccess`: those that are `ok` first,
  *   then those `unavailable`, then those `refused` (for the selectors to
  *   hide, and links to name), otherwise in their order
@@ -226,7 +216,7 @@ export async function browserAccess(
 export async function withBrowserAccess<T extends { url: string }>(
     services: T[],
     request: BrowserRequest,
-    skip: (service: T) => boolean = () => false,
+    unavailable: (service: T) => boolean = () => false,
 ): Promise<(T & { browserAccess: BrowserAccess })[]> {
     const enabled = browserAccessCheckEnabled();
     const results: BrowserAccess[] = new Array(services.length).fill("ok");
@@ -236,7 +226,8 @@ export async function withBrowserAccess<T extends { url: string }>(
         while (next < services.length) {
             const i = next++;
             const service = services[i];
-            if (enabled && !skip(service))
+            if (unavailable(service)) results[i] = "unavailable";
+            else if (enabled)
                 results[i] = await browserAccess(service.url, request);
         }
     };

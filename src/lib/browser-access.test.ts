@@ -327,9 +327,10 @@ describe("withBrowserAccess", () => {
         ]);
     });
 
-    it("doesn't check the services that the caller skips", async () => {
+    it("doesn't check the services that the caller knows to be unavailable", async () => {
         const { withBrowserAccess, options } = await load({
             "a.example.org": { status: 204, headers: {} },
+            "b.example.org": { status: 503, headers: {} },
         });
         const result = await withBrowserAccess(
             services,
@@ -337,9 +338,9 @@ describe("withBrowserAccess", () => {
             (service) => service.id === "a",
         );
         expect(result.map((s) => [s.id, s.browserAccess])).toEqual([
-            ["a", "ok"],
-            ["b", "ok"],
             ["c", "ok"],
+            ["a", "unavailable"],
+            ["b", "unavailable"],
         ]);
         expect(options).toHaveBeenCalledTimes(2);
     });

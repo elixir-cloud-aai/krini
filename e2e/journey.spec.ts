@@ -89,7 +89,7 @@ test.describe("anonymous visitors", () => {
         );
     });
 
-    test("services that fail for now are checked again after a minute", async ({
+    test("TES services that fail for now are checked again after a minute", async ({
         page,
     }) => {
         await page.clock.install();
@@ -101,6 +101,25 @@ test.describe("anonymous visitors", () => {
         await page.getByRole("combobox").click();
         await expect(
             page.getByRole("option", { name: /Failing TES/ }),
+        ).toBeVisible();
+        expect(lists).toBe(1);
+        await page.clock.fastForward(60_000);
+        await expect.poll(() => lists).toBe(2);
+    });
+
+    test("WES services that fail for now are checked again after a minute", async ({
+        page,
+    }) => {
+        await page.clock.install();
+        let lists = 0;
+        page.on("request", (request) => {
+            if (request.url().endsWith("/api/workflows/get-wes-servers"))
+                lists++;
+        });
+        await page.goto("/dashboard/workflows");
+        await page.getByRole("combobox").click();
+        await expect(
+            page.getByRole("option", { name: /Down WES/ }),
         ).toBeVisible();
         expect(lists).toBe(1);
         await page.clock.fastForward(60_000);

@@ -235,9 +235,10 @@ that list, Krini offers:
   read without a token and without redirects. Entries whose service info
   isn't a JSON object, or that answer with a client error, aren't listed;
   entries that don't answer, or answer with a server error, `408` or
-  `429`, are greyed out as "currently unavailable". Krini keeps the list for a minute. The page with a
-  service's info accepts only URLs without a port and with a path that
-  ends with `/ga4gh/wes/v1`, e.g. `https://wes.example.org/ga4gh/wes/v1`.
+  `429`, are greyed out as "currently unavailable". Krini keeps the list
+  for a minute. The page with a service's info accepts only URLs without
+  a port and with a path that ends with `/ga4gh/wes/v1`, e.g.
+  `https://wes.example.org/ga4gh/wes/v1`.
 
 Of these, the selectors offer only the services that allow Krini's
 origin (see [Browser check](#browser-check)); those that fail for now
@@ -347,7 +348,7 @@ requested header among the `Access-Control-Allow-Headers`, by name or by
 `*` (which doesn't cover `Authorization`). The answers fall into four
 cases:
 
-| Answer | Meaning | Selectors | Asked again after |
+| Answer | Meaning | Selectors | Krini's server asks again after |
 |---|---|---|---|
 | Passes | The browser can call the service | Selectable | 10 minutes |
 | Refused: `2xx` without the origin or a requested header, a redirect, or `4xx` other than `408` and `429` | The service isn't meant to be called from the browser (e.g. one behind a gateway) | Hidden | 10 minutes |

@@ -12,19 +12,16 @@ export const BROWSER_UNREACHABLE_REASON = "not reachable from the browser";
  * `429`, or a WES health check fails): shown greyed out */
 export const UNAVAILABLE_REASON = "currently unavailable";
 
-/** Result of the browser check of a service (`src/lib/browser-access.ts`);
- * missing in answers of older versions (e.g. during a rolling update) */
-export type BrowserAccess = "ok" | "unavailable" | "refused";
-
 /**
- * Why a service can't be selected, for links to a task or run on it
- * @param access Result of the browser check of the service
- * @returns The reason, or undefined if the service can be selected
+ * Whether a browser at Krini's origin can use a service
+ * (`src/lib/browser-access.ts`):
+ * - `ok`: the preflight allows the request, or it got no answer, or the
+ *   service wasn't checked: selectable;
+ * - `unavailable`: the preflight failed for now (`5xx`, `408`, `429`), or
+ *   the service is down for another reason (a WES health check): shown
+ *   greyed out;
+ * - `refused`: the answer doesn't allow the request: hidden.
+ *
+ * Missing in answers of older versions (e.g. during a rolling update).
  */
-export function unselectableReason(
-    access: BrowserAccess | undefined,
-): string | undefined {
-    if (access === "refused") return BROWSER_UNREACHABLE_REASON;
-    if (access === "unavailable") return UNAVAILABLE_REASON;
-    return undefined;
-}
+export type BrowserAccess = "ok" | "unavailable" | "refused";

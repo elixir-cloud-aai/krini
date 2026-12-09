@@ -1,16 +1,13 @@
 import axios from "axios";
 import { NextResponse } from "next/server";
 import { axiosBase, deadline } from "@/lib/axios";
-import {
-    type BrowserAccess,
-    WES_REQUEST,
-    withBrowserAccess,
-} from "@/lib/browser-access";
+import { WES_REQUEST, withBrowserAccess } from "@/lib/browser-access";
 import {
     allowedServiceUrl,
     fetchRegistryServices,
     type RegistryService,
 } from "@/lib/registry";
+import type { BrowserAccess } from "@/lib/service-availability";
 import type { WESServiceInfo } from "@/types/workflows";
 
 const TIMEOUT = 8000;
@@ -161,25 +158,11 @@ async function loadServers(): Promise<CachedWESServer[]> {
         });
     });
     // the components call the selected service from the browser; services
-    // that are down are shown as unavailable anyway, so they go with the
-    // services whose check fails for now
-    const checked = await withBrowserAccess(
+    // that are down are unavailable anyway
+    return withBrowserAccess(
         servers,
         WES_REQUEST,
         (server) => server.health.status !== "ok",
-    );
-    const rank = (server: CachedWESServer) =>
-        server.browserAccess === "refused"
-            ? 2
-            : server.health.status !== "ok" ||
-                server.browserAccess === "unavailable"
-              ? 1
-              : 0;
-    // in registry order within each group
-    const position = (server: CachedWESServer) =>
-        servers.findIndex((s) => s.url === server.url && s.id === server.id);
-    return checked.sort(
-        (a, b) => rank(a) - rank(b) || position(a) - position(b),
     );
 }
 

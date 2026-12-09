@@ -15,7 +15,7 @@ export type WESServer = {
     version: string;
     /** Whether the user's browser can call the service (CORS): `ok` (or
      * not checked, or no answer): selectable; `unavailable` (the check
-     * failed for now): shown greyed out; `refused`: hidden from the
+     * failed for now, or the health check failed): shown greyed out; `refused`: hidden from the
      * selectors. Missing in answers of older versions (e.g. during a
      * rolling update): selectable */
     browserAccess?: BrowserAccess;

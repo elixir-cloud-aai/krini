@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
     BROWSER_UNREACHABLE_REASON,
     UNAVAILABLE_REASON,
-    unselectableReason,
 } from "./service-availability";
 
 describe("BROWSER_UNREACHABLE_REASON", () => {
@@ -18,16 +17,5 @@ describe("UNAVAILABLE_REASON", () => {
     it("says that the service may come back", () => {
         // the user and operator guides quote this text
         expect(UNAVAILABLE_REASON).toBe("currently unavailable");
-    });
-});
-
-describe("unselectableReason", () => {
-    it.each([
-        ["refused", BROWSER_UNREACHABLE_REASON],
-        ["unavailable", UNAVAILABLE_REASON],
-        ["ok", undefined],
-        [undefined, undefined],
-    ] as const)("%s: %s", (access, reason) => {
-        expect(unselectableReason(access)).toBe(reason);
     });
 });

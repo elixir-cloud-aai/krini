@@ -190,7 +190,7 @@ describe("GET /api/workflows/get-wes-servers", () => {
                 health: { status: "unreachable", reason },
                 serviceInfo: null,
                 // not checked: unavailable anyway
-                browserAccess: "ok",
+                browserAccess: "unavailable",
             },
         ]);
     });
