@@ -28,8 +28,9 @@ async function load(
     services: unknown,
     probes: Record<string, Reply> = {},
     refusing: string[] = [],
+    failing: string[] = [],
 ) {
-    const options = await preflights(refusing);
+    const options = await preflights(refusing, failing);
     const get = vi.spyOn(await http(), "get");
     get.mockImplementation(async (url) => {
         if (url === `${registryUrl}/services`) {
@@ -84,13 +85,13 @@ describe("GET /api/workflows/get-wes-servers", () => {
                     ...wes,
                     health: { status: "ok" },
                     serviceInfo: infoOf("wes"),
-                    browserReachable: true,
+                    browserAccess: "ok",
                 },
                 {
                     ...gateway,
                     health: { status: "ok" },
                     serviceInfo: infoOf("gateway"),
-                    browserReachable: true,
+                    browserAccess: "ok",
                 },
             ]),
         );
@@ -189,7 +190,7 @@ describe("GET /api/workflows/get-wes-servers", () => {
                 health: { status: "unreachable", reason },
                 serviceInfo: null,
                 // not checked: unavailable anyway
-                browserReachable: true,
+                browserAccess: "unavailable",
             },
         ]);
     });
@@ -202,32 +203,57 @@ describe("GET /api/workflows/get-wes-servers", () => {
         expect(options).not.toHaveBeenCalled();
     });
 
-    it("marks the services that browsers can't reach, and lists them last", async () => {
+    it("marks refused and currently unavailable services, and lists them last", async () => {
         const { GET, options } = await load(
             [
                 service("blocked", urlOf("blocked")),
+                service("failing", urlOf("failing")),
                 service("wes", urlOf("wes")),
             ],
             {},
             ["blocked.example.org"],
+            ["failing.example.org"],
         );
         const response = await GET();
         // reachable from Krini's server, but not from the browser
         expect(response.headers.get("x-unreachable-count")).toBe("0");
         const body = await response.json();
         expect(
-            body.map((val: { id: string; browserReachable: boolean }) => [
+            body.map((val: { id: string; browserAccess: string }) => [
                 val.id,
-                val.browserReachable,
+                val.browserAccess,
             ]),
         ).toEqual([
-            ["wes", true],
-            ["blocked", false],
+            ["wes", "ok"],
+            ["failing", "unavailable"],
+            ["blocked", "refused"],
         ]);
         // the preflight goes to the list endpoint
         expect(options.mock.calls.map((call) => call[0]).sort()).toEqual([
             `${urlOf("blocked")}/runs`,
+            `${urlOf("failing")}/runs`,
             `${urlOf("wes")}/runs`,
+        ]);
+    });
+
+    it("lists services whose health check fails with the unavailable ones", async () => {
+        const { GET } = await load(
+            [
+                service("blocked", urlOf("blocked")),
+                service("failing", urlOf("failing")),
+                service("down", urlOf("down")),
+                service("wes", urlOf("wes")),
+            ],
+            { down: httpError(503) },
+            ["blocked.example.org"],
+            ["failing.example.org"],
+        );
+        const body = await (await GET()).json();
+        expect(body.map((val: { id: string }) => val.id)).toEqual([
+            "wes",
+            "failing",
+            "down",
+            "blocked",
         ]);
     });
 

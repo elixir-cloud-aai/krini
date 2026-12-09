@@ -7,19 +7,23 @@
  * before anything is sent. Krini's server asks each service as the browser
  * would: a CORS preflight (`OPTIONS` with `Origin: <APP_ORIGIN>`) for the
  * request of the components that needs most (`TES_REQUEST`,
- * `WES_REQUEST`), and the selectors offer only the services that allow
- * it. Answers are kept for ten minutes. A service that doesn't answer
- * (timeout, network error) stays selectable, as Krini's server may not
- * reach what browsers can; that is logged, and asked again after a
- * minute. `SERVICE_CORS_CHECK=false` turns the check off.
+ * `WES_REQUEST`). A service whose answer refuses Krini's origin is
+ * hidden from the selectors; such answers, and those that allow it, are
+ * kept for ten minutes. A service that answers with `5xx`, `408` or `429`
+ * fails for now: it is shown greyed out and asked again after a minute. A
+ * service that doesn't answer (timeout, network error) stays selectable,
+ * as Krini's server may not reach what browsers can; that is logged, and
+ * asked again after a minute. `SERVICE_CORS_CHECK=false` turns the check
+ * off.
  */
 import { AxiosHeaders } from "axios";
 import { axiosBase, deadline } from "@/lib/axios";
 import { getAppOrigin } from "@/lib/oidc/providers";
+import type { BrowserAccess } from "@/lib/service-availability";
 
 const TIMEOUT = 5_000;
 const ANSWER_TTL = 10 * 60_000;
-const NO_ANSWER_TTL = 60_000;
+const SHORT_TTL = 60_000;
 const MAX_CONCURRENCY = 8;
 const MAX_BYTES = 64 * 1024;
 
@@ -48,8 +52,11 @@ export const WES_REQUEST: BrowserRequest = {
     headers: ["authorization"],
 };
 
-const cache = new Map<string, { reachable: boolean; until: number }>();
-const pending = new Map<string, Promise<boolean>>();
+/** Result of a preflight: the access, and how long to keep it */
+type Check = { access: BrowserAccess; ttl: number };
+
+const cache = new Map<string, { access: BrowserAccess; until: number }>();
+const pending = new Map<string, Promise<BrowserAccess>>();
 
 /**
  * Whether the check is on: off only with `SERVICE_CORS_CHECK=false`
@@ -100,13 +107,13 @@ export function allowsBrowser(
  * @param endpoint URL of the request
  * @param request The request
  * @param origin Krini's origin
- * @returns Whether the answer allows the request, and whether one came
+ * @returns The access, and how long to keep it
  */
 async function preflight(
     endpoint: string,
     request: BrowserRequest,
     origin: string,
-): Promise<{ reachable: boolean; answered: boolean }> {
+): Promise<Check> {
     try {
         const response = await axiosBase.options(endpoint, {
             headers: {
@@ -120,44 +127,45 @@ async function preflight(
             maxContentLength: MAX_BYTES,
             validateStatus: () => true,
         });
-        // a server error, a timeout or rate limiting says nothing about
-        // CORS: no answer
+        // a server error, a timeout or rate limiting: the service fails
+        // for now, and may come back soon
         if (
             response.status >= 500 ||
             response.status === 408 ||
             response.status === 429
-        )
-            return noAnswer(endpoint, `status ${response.status}`);
+        ) {
+            console.warn(
+                `Krini: the CORS preflight of ${new URL(endpoint).host} answered ${response.status}; showing the service as currently unavailable`,
+            );
+            return { access: "unavailable", ttl: SHORT_TTL };
+        }
         return {
-            reachable: allowsBrowser(
+            access: allowsBrowser(
                 response.status,
                 response.headers as Record<string, unknown>,
                 origin,
                 request.headers,
-            ),
-            answered: true,
+            )
+                ? "ok"
+                : "refused",
+            ttl: ANSWER_TTL,
         };
     } catch {
-        return noAnswer(endpoint, "no response");
+        return noAnswer(endpoint);
     }
 }
 
 /**
- * The result of a preflight without a usable answer: unknown, so the
- * service is offered (Krini's server may not reach what browsers can),
- * with a warning
+ * The result of a preflight without an answer: unknown, so the service is
+ * offered (Krini's server may not reach what browsers can), with a warning
  * @param endpoint URL of the request
- * @param what What came instead of an answer
  * @returns The result
  */
-function noAnswer(
-    endpoint: string,
-    what: string,
-): { reachable: boolean; answered: boolean } {
+function noAnswer(endpoint: string): Check {
     console.warn(
-        `Krini: no answer to the CORS preflight of ${new URL(endpoint).host} (${what}); offering the service (see docs/operator-guide/deployment.md, Browser check)`,
+        `Krini: no answer to the CORS preflight of ${new URL(endpoint).host}; offering the service (see docs/operator-guide/deployment.md, Browser check)`,
     );
-    return { reachable: true, answered: false };
+    return { access: "ok", ttl: SHORT_TTL };
 }
 
 /**
@@ -166,34 +174,30 @@ function noAnswer(
  * `APP_ORIGIN` (which keeps Krini from starting) nothing is checked.
  * @param baseUrl Base URL of the service
  * @param request The request
- * @returns False only if the service answered, and its answer doesn't
- *   allow the request
+ * @returns The access (see `BrowserAccess`)
  */
-export async function browserCanReach(
+export async function browserAccess(
     baseUrl: string,
     request: BrowserRequest,
-): Promise<boolean> {
+): Promise<BrowserAccess> {
     const origin = getAppOrigin();
-    if (!origin) return true;
+    if (!origin) return "ok";
 
     const endpoint = `${baseUrl}${request.path}`;
     const key = `${origin} ${request.method} ${request.headers.join(",")} ${endpoint}`;
     const now = Date.now();
     const cached = cache.get(key);
-    if (cached && now < cached.until) return cached.reachable;
+    if (cached && now < cached.until) return cached.access;
 
     let pendingCheck = pending.get(key);
     if (!pendingCheck) {
         pendingCheck = preflight(endpoint, request, origin)
-            .then(({ reachable, answered }) => {
+            .then(({ access, ttl }) => {
                 const at = Date.now();
                 for (const [k, entry] of cache)
                     if (at >= entry.until) cache.delete(k);
-                cache.set(key, {
-                    reachable,
-                    until: at + (answered ? ANSWER_TTL : NO_ANSWER_TTL),
-                });
-                return reachable;
+                cache.set(key, { access, until: at + ttl });
+                return access;
             })
             .finally(() => {
                 pending.delete(key);
@@ -207,26 +211,28 @@ export async function browserCanReach(
  * Check which services a browser can reach, at most eight at a time
  * @param services Services with their base URL
  * @param request The request whose preflight decides
- * @param skip Services not to check (they count as reachable), e.g. those
- *   already shown as unavailable for another reason
- * @returns The services with `browserReachable`, those that are reachable
- *   first, otherwise in their order
+ * @param unavailable Services not to check, as they are unavailable for
+ *   another reason (e.g. a failing health check), also with the check off
+ * @returns The services with `browserAccess`: those that are `ok` first,
+ *   then those `unavailable`, then those `refused` (for the selectors to
+ *   hide, and links to name), otherwise in their order
  */
 export async function withBrowserAccess<T extends { url: string }>(
     services: T[],
     request: BrowserRequest,
-    skip: (service: T) => boolean = () => false,
-): Promise<(T & { browserReachable: boolean })[]> {
+    unavailable: (service: T) => boolean = () => false,
+): Promise<(T & { browserAccess: BrowserAccess })[]> {
     const enabled = browserAccessCheckEnabled();
-    const results: boolean[] = new Array(services.length).fill(true);
+    const results: BrowserAccess[] = new Array(services.length).fill("ok");
 
     let next = 0;
     const worker = async () => {
         while (next < services.length) {
             const i = next++;
             const service = services[i];
-            if (enabled && !skip(service))
-                results[i] = await browserCanReach(service.url, request);
+            if (unavailable(service)) results[i] = "unavailable";
+            else if (enabled)
+                results[i] = await browserAccess(service.url, request);
         }
     };
     await Promise.all(
@@ -238,10 +244,9 @@ export async function withBrowserAccess<T extends { url: string }>(
 
     const marked = services.map((service, i) => ({
         ...service,
-        browserReachable: results[i],
+        browserAccess: results[i],
     }));
-    return [
-        ...marked.filter((s) => s.browserReachable),
-        ...marked.filter((s) => !s.browserReachable),
-    ];
+    return (["ok", "unavailable", "refused"] as const).flatMap((access) =>
+        marked.filter((s) => s.browserAccess === access),
+    );
 }

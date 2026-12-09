@@ -67,8 +67,8 @@ other origins (see
     the browser follows at the same host, set `REDIRECT_TO_APP_ORIGIN=false`
     if you open the development server at another name with a dot (see
     [Several addresses](../operator-guide/deployment.md#several-addresses)).
-    Services that don't allow your development origin (CORS) are greyed
-    out in the forms; set `SERVICE_CORS_CHECK=false` to offer them anyway
+    Services that don't allow your development origin (CORS) are hidden
+    in the forms; set `SERVICE_CORS_CHECK=false` to offer them anyway
     (see [Browser check](../operator-guide/deployment.md#browser-check)).
 
 ### Environment variables

@@ -166,7 +166,7 @@ describe("allowsBrowser", () => {
     });
 });
 
-describe("browserCanReach", () => {
+describe("browserAccess", () => {
     it("decides for TES by creating a task, for WES by listing runs", async () => {
         const { TES_REQUEST, WES_REQUEST } = await load();
         expect(TES_REQUEST).toEqual(tes);
@@ -178,8 +178,8 @@ describe("browserCanReach", () => {
     });
 
     it("sends the preflight of the request from Krini's origin", async () => {
-        const { browserCanReach, options } = await load();
-        expect(await browserCanReach(base, tes)).toBe(true);
+        const { browserAccess, options } = await load();
+        expect(await browserAccess(base, tes)).toBe("ok");
         expect(options).toHaveBeenCalledTimes(1);
         const [url, config] = options.mock.calls[0];
         expect(url).toBe(`${base}/tasks`);
@@ -195,20 +195,21 @@ describe("browserCanReach", () => {
     });
 
     it("refuses services whose answer doesn't allow the browser", async () => {
-        const { browserCanReach } = await load({
+        const { browserAccess } = await load({
             "tes.example.org": { status: 204, headers: {} },
         });
-        expect(await browserCanReach(base, tes)).toBe(false);
+        expect(await browserAccess(base, tes)).toBe("refused");
     });
 
     it.each([
         ["a network error", networkError("ECONNREFUSED")],
+        ["a timeout", networkError("ECONNABORTED")],
         ["an error axios throws", httpError(500)],
     ])("offers services that don't answer, with a warning: %s", async (_, error) => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { browserCanReach } = await load({ "tes.example.org": error });
+        const { browserAccess } = await load({ "tes.example.org": error });
         // unknown: Krini's server may not reach what browsers can
-        expect(await browserCanReach(base, tes)).toBe(true);
+        expect(await browserAccess(base, tes)).toBe("ok");
         expect(warn).toHaveBeenCalledWith(
             expect.stringContaining("tes.example.org"),
         );
@@ -216,88 +217,95 @@ describe("browserCanReach", () => {
 
     it.each([
         500, 502, 503, 408, 429,
-    ])("takes status %i for no answer, asked again after a minute", async (status) => {
+    ])("takes status %i for currently unavailable, asked again after a minute", async (status) => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { browserCanReach, options } = await load({
-            "tes.example.org": { status, headers: {} },
+        const { browserAccess, options } = await load({
+            "tes.example.org": { status, headers: allowing },
         });
-        expect(await browserCanReach(base, tes)).toBe(true);
+        expect(await browserAccess(base, tes)).toBe("unavailable");
+        // operators learn which service fails, and how
         expect(warn).toHaveBeenCalledWith(
-            expect.stringContaining(`status ${status}`),
+            expect.stringMatching(
+                new RegExp(`tes\\.example\\.org answered ${status}`),
+            ),
         );
+        vi.setSystemTime(now + 60_000 - 1);
+        expect(await browserAccess(base, tes)).toBe("unavailable");
+        expect(options).toHaveBeenCalledTimes(1);
         vi.setSystemTime(now + 60_000);
-        await browserCanReach(base, tes);
+        options.mockResolvedValue({ status: 204, headers: allowing, data: "" });
+        expect(await browserAccess(base, tes)).toBe("ok");
         expect(options).toHaveBeenCalledTimes(2);
     });
 
     it.each([
-        404, 405, 403,
+        404, 405, 403, 401, 400,
     ])("takes status %i for an answer that refuses", async (status) => {
-        const { browserCanReach } = await load({
+        const { browserAccess } = await load({
             "tes.example.org": { status, headers: allowing },
         });
-        expect(await browserCanReach(base, tes)).toBe(false);
+        expect(await browserAccess(base, tes)).toBe("refused");
     });
 
     it("skips the check without a valid APP_ORIGIN", async () => {
         vi.stubEnv("APP_ORIGIN", "not a URL");
-        const { browserCanReach, options } = await load();
-        expect(await browserCanReach(base, tes)).toBe(true);
+        const { browserAccess, options } = await load();
+        expect(await browserAccess(base, tes)).toBe("ok");
         expect(options).not.toHaveBeenCalled();
     });
 
     it("keeps answers for ten minutes", async () => {
-        const { browserCanReach, options } = await load({
+        const { browserAccess, options } = await load({
             "tes.example.org": { status: 204, headers: {} },
         });
-        expect(await browserCanReach(base, tes)).toBe(false);
+        expect(await browserAccess(base, tes)).toBe("refused");
         vi.setSystemTime(now + 10 * 60_000 - 1);
-        expect(await browserCanReach(base, tes)).toBe(false);
+        expect(await browserAccess(base, tes)).toBe("refused");
         expect(options).toHaveBeenCalledTimes(1);
         vi.setSystemTime(now + 10 * 60_000);
         options.mockResolvedValue({ status: 204, headers: allowing, data: "" });
-        expect(await browserCanReach(base, tes)).toBe(true);
+        expect(await browserAccess(base, tes)).toBe("ok");
         expect(options).toHaveBeenCalledTimes(2);
     });
 
     it("asks services that didn't answer again after a minute", async () => {
         vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { browserCanReach, options } = await load({
+        const { browserAccess, options } = await load({
             "tes.example.org": networkError(),
         });
-        expect(await browserCanReach(base, tes)).toBe(true);
+        expect(await browserAccess(base, tes)).toBe("ok");
         vi.setSystemTime(now + 60_000 - 1);
-        expect(await browserCanReach(base, tes)).toBe(true);
+        expect(await browserAccess(base, tes)).toBe("ok");
         expect(options).toHaveBeenCalledTimes(1);
         vi.setSystemTime(now + 60_000);
         options.mockResolvedValue({ status: 204, headers: {}, data: "" });
-        expect(await browserCanReach(base, tes)).toBe(false);
+        expect(await browserAccess(base, tes)).toBe("refused");
         expect(options).toHaveBeenCalledTimes(2);
     });
 
     it("keeps one answer per URL, request and origin", async () => {
-        const { browserCanReach, options, WES_REQUEST } = await load();
-        await browserCanReach(base, tes);
-        await browserCanReach(base, WES_REQUEST);
-        await browserCanReach("https://other.example.org", tes);
+        const { browserAccess, options, WES_REQUEST } = await load();
+        await browserAccess(base, tes);
+        await browserAccess(base, WES_REQUEST);
+        await browserAccess("https://other.example.org", tes);
         vi.stubEnv("APP_ORIGIN", "https://new.example.org");
-        await browserCanReach(base, tes);
-        await browserCanReach(base, tes);
+        await browserAccess(base, tes);
+        await browserAccess(base, tes);
         expect(options).toHaveBeenCalledTimes(4);
     });
 
     it("shares one preflight between concurrent checks", async () => {
         let answer: (value: unknown) => void = () => {};
-        const { browserCanReach, options } = await load({
+        const { browserAccess, options } = await load({
             "tes.example.org": () =>
                 new Promise((resolve) => {
                     answer = resolve;
                 }),
         });
-        const first = browserCanReach(base, tes);
-        const second = browserCanReach(base, tes);
+        const first = browserAccess(base, tes);
+        const second = browserAccess(base, tes);
         answer({ status: 204, headers: allowing, data: "" });
-        expect(await Promise.all([first, second])).toEqual([true, true]);
+        expect(await Promise.all([first, second])).toEqual(["ok", "ok"]);
         expect(options).toHaveBeenCalledTimes(1);
     });
 });
@@ -309,14 +317,15 @@ describe("withBrowserAccess", () => {
         { id: "c", url: "https://c.example.org/ga4gh/tes/v1" },
     ];
 
-    it("marks each service and lists those the browser can reach first", async () => {
+    it("marks each service: selectable first, then currently unavailable, then refused", async () => {
         const { withBrowserAccess, options } = await load({
             "a.example.org": { status: 204, headers: {} },
+            "b.example.org": { status: 503, headers: {} },
         });
         expect(await withBrowserAccess(services, tes)).toEqual([
-            { ...services[1], browserReachable: true },
-            { ...services[2], browserReachable: true },
-            { ...services[0], browserReachable: false },
+            { ...services[2], browserAccess: "ok" },
+            { ...services[1], browserAccess: "unavailable" },
+            { ...services[0], browserAccess: "refused" },
         ]);
         expect(options.mock.calls.map((call) => call[0]).sort()).toEqual([
             "https://a.example.org/ga4gh/tes/v1/tasks",
@@ -325,19 +334,20 @@ describe("withBrowserAccess", () => {
         ]);
     });
 
-    it("doesn't check the services that the caller skips", async () => {
+    it("doesn't check the services that the caller knows to be unavailable", async () => {
         const { withBrowserAccess, options } = await load({
             "a.example.org": { status: 204, headers: {} },
+            "b.example.org": { status: 503, headers: {} },
         });
         const result = await withBrowserAccess(
             services,
             tes,
             (service) => service.id === "a",
         );
-        expect(result.map((s) => [s.id, s.browserReachable])).toEqual([
-            ["a", true],
-            ["b", true],
-            ["c", true],
+        expect(result.map((s) => [s.id, s.browserAccess])).toEqual([
+            ["c", "ok"],
+            ["a", "unavailable"],
+            ["b", "unavailable"],
         ]);
         expect(options).toHaveBeenCalledTimes(2);
     });
@@ -349,7 +359,7 @@ describe("withBrowserAccess", () => {
         });
         expect(
             (await withBrowserAccess(services, tes)).every(
-                (s) => s.browserReachable,
+                (s) => s.browserAccess === "ok",
             ),
         ).toBe(true);
         expect(options).not.toHaveBeenCalled();
