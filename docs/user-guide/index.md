@@ -159,7 +159,10 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
   share it only with people who may see the file. Krini says how long
   the link stays valid and until when, from the route's `expires_at`
   (without it, the expiry is shown as unknown), and
-  refuses links that have expired already.
+  refuses links that have expired already. The result of a copy shows
+  below the action. The menu stays open until you click Copy again,
+  click outside it, press Escape or move the focus out of it; only one
+  Copy menu is open at a time.
 - **Previews** of tables and HTML reports read the file from the
   route's inline mode (`?inline=1`), which sends the file itself. Reports
   are shown only in a sandboxed frame, in which none of their scripts
