@@ -229,8 +229,9 @@ export function ECCClientGa4ghWesRunClient({
         ? servers.find((server) => server.id === serviceId)
         : undefined;
 
-    // a link to a service that the selector doesn't offer
-    const blocked = linked?.browserReachable === false;
+    // a link to a service that the selector hides; one that fails for now
+    // is tried, as the task or run may still be readable
+    const blocked = linked?.browserAccess === "refused";
 
     useEffect(() => {
         if (linked && !blocked && linked.url !== selectedServer)

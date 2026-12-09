@@ -27,9 +27,9 @@ test.describe("anonymous visitors", () => {
             .getByRole("link", { name: "Workflows", exact: true })
             .click();
         await page.getByRole("combobox").click();
-        // only the https entries; the http entry and the TES are dropped
-        await expect(page.getByRole("option")).toHaveCount(2);
-        // the service that allows no browser (CORS) last, not selectable
+        // only the https entries; the http entry and the TES are dropped,
+        // and the service that allows no browser (CORS) is hidden
+        await expect(page.getByRole("option")).toHaveCount(4);
         await expect(page.getByRole("option").first()).toContainText(
             "Mock WES",
         );
@@ -37,16 +37,29 @@ test.describe("anonymous visitors", () => {
         await expect(page.getByRole("option").first()).toContainText(
             "Mock organization · mock-wes",
         );
-        const internal = page.getByRole("option").nth(1);
-        await expect(internal).toContainText("Internal WES");
+        await expect(
+            page.getByRole("option", { name: /Internal/ }),
+        ).toHaveCount(0);
+        // a service without an answer to its preflight stays selectable
+        const silent = page.getByRole("option").nth(1);
+        await expect(silent).toContainText("Silent WES");
         // without an organization, the ID alone
-        await expect(internal).toContainText(/Internal WESno-cors-wes/);
-        await expect(internal).toContainText("not reachable from the browser");
-        await expect(internal).toHaveAttribute("aria-disabled", "true");
-        await internal.click({ force: true });
+        await expect(silent).toContainText(/Silent WESno-answer-wes/);
+        await expect(silent).not.toHaveAttribute("aria-disabled", "true");
+        // a service whose preflight fails for now: last, not selectable
+        const failing = page.getByRole("option").nth(2);
+        await expect(failing).toContainText("Failing WES");
+        await expect(failing).toContainText("currently unavailable");
+        await expect(failing).toHaveAttribute("aria-disabled", "true");
+        await failing.click({ force: true });
         await expect(page.getByRole("combobox")).not.toContainText(
-            "Internal WES",
+            "Failing WES",
         );
+        // a service whose service info fails, too
+        const down = page.getByRole("option").nth(3);
+        await expect(down).toContainText("Down WES");
+        await expect(down).toContainText("currently unavailable");
+        await expect(down).toHaveAttribute("aria-disabled", "true");
 
         // the mock WES has a port: the info page accepts it like the list
         await page.goto("/dashboard/workflows/service-info?id=mock-wes");
@@ -58,9 +71,9 @@ test.describe("anonymous visitors", () => {
     test("can browse the TES services of the registry", async ({ page }) => {
         await page.goto("/dashboard/tasks");
         await page.getByRole("combobox").click();
-        // only the https entries; the http entry and the WES are dropped
-        await expect(page.getByRole("option")).toHaveCount(2);
-        // the service that allows no browser (CORS) last, not selectable
+        // only the https entries; the http entry and the WES are dropped,
+        // and the service that allows no browser (CORS) is hidden
+        await expect(page.getByRole("option")).toHaveCount(3);
         await expect(page.getByRole("option").first()).toContainText(
             "Mock TES",
         );
@@ -69,16 +82,61 @@ test.describe("anonymous visitors", () => {
         await expect(page.getByRole("option").first()).toContainText(
             "Mock organization · mock-tes",
         );
-        const internal = page.getByRole("option").nth(1);
-        await expect(internal).toContainText("Internal TES");
+        await expect(
+            page.getByRole("option", { name: /Internal/ }),
+        ).toHaveCount(0);
+        // a service without an answer to its preflight stays selectable
+        const silent = page.getByRole("option").nth(1);
+        await expect(silent).toContainText("Silent TES");
         // without an organization, the ID alone
-        await expect(internal).toContainText(/Internal TESno-cors-tes/);
-        await expect(internal).toContainText("not reachable from the browser");
-        await expect(internal).toHaveAttribute("aria-disabled", "true");
-        await internal.click({ force: true });
+        await expect(silent).toContainText(/Silent TESno-answer-tes/);
+        await expect(silent).not.toHaveAttribute("aria-disabled", "true");
+        // a service whose preflight fails for now: last, not selectable
+        const failing = page.getByRole("option").nth(2);
+        await expect(failing).toContainText("Failing TES");
+        await expect(failing).toContainText("currently unavailable");
+        await expect(failing).toHaveAttribute("aria-disabled", "true");
+        await failing.click({ force: true });
         await expect(page.getByRole("combobox")).not.toContainText(
-            "Internal TES",
+            "Failing TES",
         );
+    });
+
+    test("TES services that fail for now are checked again after a minute", async ({
+        page,
+    }) => {
+        await page.clock.install();
+        let lists = 0;
+        page.on("request", (request) => {
+            if (request.url().endsWith("/api/tasks/get-tes-servers")) lists++;
+        });
+        await page.goto("/dashboard/tasks");
+        await page.getByRole("combobox").click();
+        await expect(
+            page.getByRole("option", { name: /Failing TES/ }),
+        ).toBeVisible();
+        expect(lists).toBe(1);
+        await page.clock.fastForward(60_000);
+        await expect.poll(() => lists).toBe(2);
+    });
+
+    test("WES services that fail for now are checked again after a minute", async ({
+        page,
+    }) => {
+        await page.clock.install();
+        let lists = 0;
+        page.on("request", (request) => {
+            if (request.url().endsWith("/api/workflows/get-wes-servers"))
+                lists++;
+        });
+        await page.goto("/dashboard/workflows");
+        await page.getByRole("combobox").click();
+        await expect(
+            page.getByRole("option", { name: /Down WES/ }),
+        ).toBeVisible();
+        expect(lists).toBe(1);
+        await page.clock.fastForward(60_000);
+        await expect.poll(() => lists).toBe(2);
     });
 
     test("see hints on task details without a task or service", async ({

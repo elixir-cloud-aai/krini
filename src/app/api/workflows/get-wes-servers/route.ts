@@ -7,6 +7,7 @@ import {
     fetchRegistryServices,
     type RegistryService,
 } from "@/lib/registry";
+import type { BrowserAccess } from "@/lib/service-availability";
 import type { WESServiceInfo } from "@/types/workflows";
 
 const TIMEOUT = 8000;
@@ -27,7 +28,7 @@ type ProbedWESServer = WESService & {
     serviceInfo: WESServiceInfo | null;
 };
 
-type CachedWESServer = ProbedWESServer & { browserReachable: boolean };
+type CachedWESServer = ProbedWESServer & { browserAccess: BrowserAccess };
 
 let cache: {
     data: CachedWESServer[];
@@ -115,7 +116,7 @@ async function probeWithConcurrencyLimit<T>(
 
 /**
  * Read the registry and probe its WES services, in registry order, those
- * that browsers can't reach last
+ * that are currently unavailable or that browsers can't reach last
  */
 async function loadServers(): Promise<CachedWESServer[]> {
     const services = await fetchRegistryServices();
@@ -157,7 +158,7 @@ async function loadServers(): Promise<CachedWESServer[]> {
         });
     });
     // the components call the selected service from the browser; services
-    // that are down are shown as unavailable anyway
+    // that are down are unavailable anyway
     return withBrowserAccess(
         servers,
         WES_REQUEST,

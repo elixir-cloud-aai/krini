@@ -14,9 +14,14 @@
  *   word count example of the GA4GH I/O Schema, `word-count.schema.json`)
  *   over `https` with a self-signed certificate,
  *   which the browser calls directly, as with real services, and which
- *   allow the app's origin (CORS); and a WES and a TES service below
+ *   allow the app's origin (CORS); a WES and a TES service below
  *   `/no-cors/` that allow no browser (no CORS headers), as services
- *   behind a gateway, which the app shows but doesn't offer;
+ *   behind a gateway, which the app hides; a WES and a TES service below
+ *   `/failing/` whose preflights fail (`503`, `500`), which the app shows
+ *   greyed out; a WES service below `/down/` whose service info fails
+ *   (`503`), which the app shows greyed out, too; and a WES and a TES
+ *   service below `/no-answer/` that close the connection of preflights,
+ *   which the app offers;
  * - `/mock/requests`, `/mock/tes-requests` and `/mock/reset` to inspect and
  *   clear the requests that the WES and TES services received;
  * - `/mock/refresh` to set how the provider answers refresh token grants
@@ -104,6 +109,12 @@ const tesUrl = `https://127.0.0.1:${httpsPort}/ga4gh/tes/v1`;
 const trsUrl = `https://127.0.0.1:${httpsPort}/ga4gh/trs/v2`;
 /** Prefix of the services that allow no browser (no CORS) */
 const noCorsPrefix = "/no-cors";
+/** Prefix of the services whose preflights fail for now */
+const failingPrefix = "/failing";
+/** Prefix of the services that don't answer preflights */
+const noAnswerPrefix = "/no-answer";
+/** Prefix of a WES service whose service info fails */
+const downPrefix = "/down";
 const wordCountSchema: unknown = JSON.parse(
     readFileSync(join(import.meta.dirname, "word-count.schema.json"), "utf8"),
 );
@@ -154,6 +165,36 @@ const services = [
         name: "Internal TES",
         type: { group: "org.ga4gh", artifact: "tes", version: "1.1.0" },
         url: `https://127.0.0.1:${httpsPort}${noCorsPrefix}/ga4gh/tes/v1`,
+    },
+    {
+        id: "failing-wes",
+        name: "Failing WES",
+        type: { group: "org.ga4gh", artifact: "wes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${failingPrefix}/ga4gh/wes/v1`,
+    },
+    {
+        id: "failing-tes",
+        name: "Failing TES",
+        type: { group: "org.ga4gh", artifact: "tes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${failingPrefix}/ga4gh/tes/v1`,
+    },
+    {
+        id: "down-wes",
+        name: "Down WES",
+        type: { group: "org.ga4gh", artifact: "wes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${downPrefix}/ga4gh/wes/v1`,
+    },
+    {
+        id: "no-answer-wes",
+        name: "Silent WES",
+        type: { group: "org.ga4gh", artifact: "wes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${noAnswerPrefix}/ga4gh/wes/v1`,
+    },
+    {
+        id: "no-answer-tes",
+        name: "Silent TES",
+        type: { group: "org.ga4gh", artifact: "tes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${noAnswerPrefix}/ga4gh/tes/v1`,
     },
     {
         id: "plain-tes",
@@ -702,6 +743,28 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
         if (
             req.method === "GET" &&
             url.pathname === `${noCorsPrefix}/ga4gh/wes/v1/service-info`
+        )
+            return send(res, 200, serviceInfo, {});
+        return send(res, 404, { msg: "not found" }, {});
+    }
+
+    // a WES service whose service info fails
+    if (url.pathname.startsWith(`${downPrefix}/`))
+        return send(res, 503, { msg: "unavailable" }, {});
+
+    // services that fail for now (preflights answer `503` or `500`), and
+    // services that don't answer preflights (the connection is closed);
+    // the app's server reads the WES services' service info
+    for (const prefix of [failingPrefix, noAnswerPrefix]) {
+        if (!url.pathname.startsWith(`${prefix}/`)) continue;
+        if (req.method === "OPTIONS") {
+            if (prefix === noAnswerPrefix) return req.socket.destroy();
+            const status = url.pathname.includes("/wes/") ? 503 : 500;
+            return send(res, status, { msg: "server error" }, {});
+        }
+        if (
+            req.method === "GET" &&
+            url.pathname === `${prefix}/ga4gh/wes/v1/service-info`
         )
             return send(res, 200, serviceInfo, {});
         return send(res, 404, { msg: "not found" }, {});

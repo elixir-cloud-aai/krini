@@ -15,7 +15,7 @@ const service = (id: string, artifact: string, url?: string) => ({
 });
 
 /** A service as the route lists it: one that browsers can reach */
-const reachable = <T>(entry: T) => ({ ...entry, browserReachable: true });
+const reachable = <T>(entry: T) => ({ ...entry, browserAccess: "ok" });
 
 const REGISTRY_ERROR = {
     error: "Unable to fetch the service registry.",
@@ -25,10 +25,15 @@ const REGISTRY_ERROR = {
  * Get the TES list for a registry reply
  * @param reply Result of the registry request: data, or an error to throw
  * @param refusing Host names of services that allow no browser (CORS)
+ * @param failing Host names of services whose preflight fails (`503`)
  */
-async function tesServers(reply: unknown, refusing: string[] = []) {
+async function tesServers(
+    reply: unknown,
+    refusing: string[] = [],
+    failing: string[] = [],
+) {
     setUp();
-    const options = await preflights(refusing);
+    const options = await preflights(refusing, failing);
     const get = vi.spyOn(await http(), "get");
     if (reply instanceof Error) get.mockRejectedValue(reply);
     else get.mockResolvedValue({ status: 200, data: reply });
@@ -94,21 +99,25 @@ describe("GET /api/tasks/get-tes-servers", () => {
         ]);
     });
 
-    it("marks the services that browsers can't reach, and lists them last", async () => {
+    it("marks refused and currently unavailable services, and lists them last", async () => {
         const blocked = service("blocked", "tes");
+        const down = service("down", "tes");
         const tes = service("tes", "tes");
         const { response, options } = await tesServers(
-            [blocked, tes],
+            [blocked, down, tes],
             ["blocked.example.org"],
+            ["down.example.org"],
         );
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual([
             reachable(tes),
-            { ...blocked, browserReachable: false },
+            { ...down, browserAccess: "unavailable" },
+            { ...blocked, browserAccess: "refused" },
         ]);
         // the preflight is that of creating a task
         expect(options.mock.calls.map((call) => call[0]).sort()).toEqual([
             "https://blocked.example.org/ga4gh/tes/v1/tasks",
+            "https://down.example.org/ga4gh/tes/v1/tasks",
             "https://tes.example.org/ga4gh/tes/v1/tasks",
         ]);
     });

@@ -17,7 +17,8 @@ export const useWESStore = create<WESStore>((set, get) => ({
 
     servers: [],
     serversLoaded: false,
-    // a selected service that is no longer offered is deselected
+    // a selected service that is no longer offered is deselected; one
+    // that fails for now stays selected (it may come back)
     setServers: (servers) =>
         set((state) => ({
             servers,
@@ -25,7 +26,7 @@ export const useWESStore = create<WESStore>((set, get) => ({
             selectedServer: servers.some(
                 (server) =>
                     server.url === state.selectedServer &&
-                    server.browserReachable === false,
+                    server.browserAccess === "refused",
             )
                 ? null
                 : state.selectedServer,

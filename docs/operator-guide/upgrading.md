@@ -55,15 +55,18 @@ browser's request.
 
 The task and workflow forms now offer only the TES and WES services that
 allow Krini's origin (CORS), by default (see [Browser
-check](deployment.md#browser-check)): the others are listed last, greyed
-out, and can't be selected. Krini's server checks them with a CORS
-preflight; services that it can't reach stay selectable, with a warning
-in its log (allow that egress where a network policy restricts it). If
-services that users could use
-before are greyed out, fix their CORS settings (see [Required CORS
+check](deployment.md#browser-check)): services that refuse it are
+hidden, and services whose check fails for now (a server error, `408`
+or `429`) are listed last, greyed out, and can't be selected. Krini's
+server checks them with a CORS preflight; services that it can't reach
+stay selectable, with a warning in its log (allow that egress where a
+network policy restricts it). If services that users could use before
+are missing, fix their CORS settings (see [Required CORS
 headers](deployment.md#required-cors-headers)), or set
 `SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:
-false`) to offer every service as before.
+false`) to offer every service as before. While a rolling update runs,
+pages and replicas of different versions may meet: then services that
+refuse the browser can be listed as selectable until the update is done.
 
 Krini's Content Security Policy no longer allows images from any `https`
 origin: on the login page only from the origins of the login providers'

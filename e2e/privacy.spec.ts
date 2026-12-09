@@ -53,7 +53,7 @@ test("visitors get no cookies", async ({ page }) => {
     await page.goto("/dashboard");
     await page.getByRole("link", { name: "Workflows", exact: true }).click();
     await page.getByRole("combobox").click();
-    await expect(page.getByRole("option")).toHaveCount(2);
+    await expect(page.getByRole("option")).toHaveCount(4);
     await page.goto("/privacy");
     expect(await page.context().cookies()).toEqual([]);
 });
@@ -62,7 +62,7 @@ test("members get only the session's cookies", async ({ page }) => {
     await login(page);
     await page.getByRole("link", { name: "Workflows", exact: true }).click();
     await page.getByRole("combobox").click();
-    await expect(page.getByRole("option")).toHaveCount(2);
+    await expect(page.getByRole("option")).toHaveCount(4);
     const names = (await page.context().cookies()).map((val) => val.name);
     expect(names.sort()).toEqual([...sessionCookies].sort());
 });

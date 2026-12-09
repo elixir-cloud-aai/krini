@@ -1,3 +1,5 @@
+import type { BrowserAccess } from "@/lib/service-availability";
+
 export type WESServer = {
     contactUrl: string;
     createdAt: string;
@@ -11,10 +13,12 @@ export type WESServer = {
     updatedAt: string;
     url: string;
     version: string;
-    /** Whether the user's browser can call the service (CORS), or it
-     * wasn't checked; false: shown, but not selectable. Missing in answers
-     * of older versions (e.g. during a rolling update): selectable */
-    browserReachable?: boolean;
+    /** Whether the user's browser can call the service (CORS): `ok` (or
+     * not checked, or no answer): selectable; `unavailable` (the check
+     * failed for now, or the health check failed): shown greyed out; `refused`: hidden from the
+     * selectors. Missing in answers of older versions (e.g. during a
+     * rolling update): selectable */
+    browserAccess?: BrowserAccess;
     health: {
         status: "ok" | "unreachable";
         reason?: string;

@@ -160,10 +160,13 @@ After starting Krini, or changing its settings, open these pages at
    registry can't be reached from Krini's server; a missing service means
    that its entry doesn't meet the conditions of [Cloud
    Registry](#cloud-registry).
-6. A service that is greyed out with "not reachable from the browser"
-   failed the [Browser check](#browser-check): its CORS settings don't
-   allow Krini's origin, or not for the request that the check names.
-   Select a service and list its tasks or runs: an error in the browser's console
+6. A service that is missing from the selectors although it meets the
+   conditions of [Cloud Registry](#cloud-registry) failed the [Browser
+   check](#browser-check): its CORS settings don't allow Krini's origin,
+   or not for the request that the check names. A service that is greyed
+   out with "currently unavailable" answered the check with a server
+   error (`5xx`), `408` or `429`, or (WES) its service info failed.
+7. Select a service and list its tasks or runs: an error in the browser's console
    that mentions CORS (also with the check on, for a service that didn't
    answer the check or sends no CORS headers with other answers) means that the service doesn't allow Krini's origin
    (see [CORS configuration](#cors-configuration)), and `401` or `403`
@@ -231,14 +234,15 @@ that list, Krini offers:
   URL whose service info (`GET <url>/service-info`) Krini's server can
   read without a token and without redirects. Entries whose service info
   isn't a JSON object, or that answer with a client error, aren't listed;
-  entries that don't answer, or answer with a server error, are listed as
-  unreachable. Krini keeps the list for a minute. The page with a
-  service's info accepts only URLs without a port and with a path that
-  ends with `/ga4gh/wes/v1`, e.g. `https://wes.example.org/ga4gh/wes/v1`.
+  entries that don't answer, or answer with a server error, `408` or
+  `429`, are greyed out as "currently unavailable". Krini keeps the list
+  for a minute. The page with a service's info accepts only URLs without
+  a port and with a path that ends with `/ga4gh/wes/v1`, e.g.
+  `https://wes.example.org/ga4gh/wes/v1`.
 
-Of these, users can select only the services that allow Krini's origin
-(see [Browser check](#browser-check)); the others are listed last,
-greyed out.
+Of these, the selectors offer only the services that allow Krini's
+origin (see [Browser check](#browser-check)); those that fail for now
+are listed last, greyed out.
 
 The URL of an entry must be the base URL of the API, as in the GA4GH
 service registry, e.g. `https://tes.example.org/ga4gh/tes/v1`: Krini
@@ -341,18 +345,26 @@ Access-Control-Request-Headers: authorization
 A service passes if it answers with a `2xx` status, without a redirect,
 with `Access-Control-Allow-Origin` set to `APP_ORIGIN` or `*`, and each
 requested header among the `Access-Control-Allow-Headers`, by name or by
-`*` (which doesn't cover `Authorization`). The selectors list the
-services that fail last, greyed out with the reason "not reachable from
-the browser", and users can't select them; links to a task or run on
-such a service say so, too. A service that doesn't answer within 5
-seconds, can't be reached from Krini's server at all, or answers with a
-server error (`5xx`), `408` or `429`, stays
-selectable, as browsers may reach what Krini's server can't; Krini logs
-a warning that names its host. WES services whose service info Krini
-can't read aren't checked: they are listed as unreachable anyway. Krini
-keeps each answer for ten minutes, and asks services that didn't answer
-again after a minute, so a service whose settings you fixed can be
-selected within about ten minutes, without a restart. The check sends no token
+`*` (which doesn't cover `Authorization`). The answers fall into four
+cases:
+
+| Answer | Meaning | Selectors | Krini's server asks again after |
+|---|---|---|---|
+| Passes | The browser can call the service | Selectable | 10 minutes |
+| Refused: `2xx` without the origin or a requested header, a redirect, or `4xx` other than `408` and `429` | The service isn't meant to be called from the browser (e.g. one behind a gateway) | Hidden | 10 minutes |
+| Currently unavailable: `5xx`, `408` or `429` | The service should work but fails for now | Listed last, greyed out with "currently unavailable", not selectable | 1 minute |
+| No answer: no answer within 5 seconds, or no connection from Krini's server | Unknown: browsers may reach what Krini's server can't | Selectable; Krini logs a warning that names its host | 1 minute |
+
+Links to a task or run on a hidden service say that it is "not
+reachable from the browser"; links to one that is greyed out open the
+task or run, which may still be readable. WES services whose service
+info Krini can't read aren't checked: they are greyed out as "currently
+unavailable" anyway (see [Cloud Registry](#cloud-registry)), and the
+list of WES services is kept for a minute. While a selector lists a
+service that is greyed out, the page asks for the list again every
+minute. So a service whose settings you fixed can be selected within
+about ten minutes, and one that came back within about two minutes,
+without a restart or a reload. The check sends no token
 and needs no settings at the services beyond the CORS settings below.
 `SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:
 false`) switches it off; then every service can be selected (see
