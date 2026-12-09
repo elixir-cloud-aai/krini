@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { withBrowserAccess } from "@/lib/browser-access";
+import { TES_REQUEST, withBrowserAccess } from "@/lib/browser-access";
 import {
     allowedServiceUrl,
     fetchRegistryServices,
@@ -31,7 +31,7 @@ export async function GET() {
 
         // the components call the selected service from the browser
         return NextResponse.json(
-            await withBrowserAccess(tesServices, "/tasks"),
+            await withBrowserAccess(tesServices, TES_REQUEST),
         );
     } catch {
         return NextResponse.json(REGISTRY_ERROR, { status: 502 });

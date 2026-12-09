@@ -3,6 +3,13 @@ import { appOrigin, http, httpError, networkError, setUp } from "@/test/routes";
 
 const base = "https://tes.example.org/ga4gh/tes/v1";
 
+/** The TES form's create request: the preflight that decides for TES */
+const tes = {
+    path: "/tasks",
+    method: "POST" as const,
+    headers: ["authorization", "content-type"],
+};
+
 /** Headers of a preflight answer that lets Krini's origin send a token */
 const allowing = {
     "access-control-allow-origin": appOrigin,
@@ -67,8 +74,8 @@ describe("allowsBrowser", () => {
 
     it("accepts an answer for the origin with the authorization header", async () => {
         const { allowsBrowser } = await load();
-        expect(allowsBrowser(204, allowing, origin)).toBe(true);
-        expect(allowsBrowser(200, allowing, origin)).toBe(true);
+        expect(allowsBrowser(204, allowing, origin, tes.headers)).toBe(true);
+        expect(allowsBrowser(200, allowing, origin, tes.headers)).toBe(true);
     });
 
     it("accepts any origin and header names in any case", async () => {
@@ -82,6 +89,22 @@ describe("allowsBrowser", () => {
                         "content-type,AUTHORIZATION",
                 },
                 origin,
+                tes.headers,
+            ),
+        ).toBe(true);
+    });
+
+    it("accepts a wildcard for headers other than authorization", async () => {
+        const { allowsBrowser } = await load();
+        expect(
+            allowsBrowser(
+                204,
+                {
+                    "access-control-allow-origin": origin,
+                    "access-control-allow-headers": "authorization, *",
+                },
+                origin,
+                tes.headers,
             ),
         ).toBe(true);
     });
@@ -112,12 +135,21 @@ describe("allowsBrowser", () => {
         ],
         ["no allowed headers", 204, { "access-control-allow-origin": origin }],
         [
+            // creating a task sends a JSON body
+            "no content type",
+            204,
+            {
+                "access-control-allow-origin": origin,
+                "access-control-allow-headers": "authorization",
+            },
+        ],
+        [
             // a wildcard doesn't cover `Authorization` (Fetch standard)
             "only the wildcard header",
             204,
             {
                 "access-control-allow-origin": origin,
-                "access-control-allow-headers": "*",
+                "access-control-allow-headers": "content-type, *",
             },
         ],
         [
@@ -125,26 +157,36 @@ describe("allowsBrowser", () => {
             204,
             {
                 "access-control-allow-origin": origin,
-                "access-control-allow-headers": "x-authorization",
+                "access-control-allow-headers": "x-authorization, content-type",
             },
         ],
     ])("refuses %s", async (_, status, headers) => {
         const { allowsBrowser } = await load();
-        expect(allowsBrowser(status, headers, origin)).toBe(false);
+        expect(allowsBrowser(status, headers, origin, tes.headers)).toBe(false);
     });
 });
 
 describe("browserCanReach", () => {
-    it("sends a preflight for a token from Krini's origin", async () => {
+    it("decides for TES by creating a task, for WES by listing runs", async () => {
+        const { TES_REQUEST, WES_REQUEST } = await load();
+        expect(TES_REQUEST).toEqual(tes);
+        expect(WES_REQUEST).toEqual({
+            path: "/runs",
+            method: "GET",
+            headers: ["authorization"],
+        });
+    });
+
+    it("sends the preflight of the request from Krini's origin", async () => {
         const { browserCanReach, options } = await load();
-        expect(await browserCanReach(`${base}/tasks`)).toBe(true);
+        expect(await browserCanReach(base, tes)).toBe(true);
         expect(options).toHaveBeenCalledTimes(1);
         const [url, config] = options.mock.calls[0];
         expect(url).toBe(`${base}/tasks`);
         expect(config?.headers).toEqual({
             Origin: appOrigin,
-            "Access-Control-Request-Method": "GET",
-            "Access-Control-Request-Headers": "authorization",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
         });
         // a browser doesn't follow redirects of a preflight
         expect(config?.maxRedirects).toBe(0);
@@ -156,27 +198,26 @@ describe("browserCanReach", () => {
         const { browserCanReach } = await load({
             "tes.example.org": { status: 204, headers: {} },
         });
-        expect(await browserCanReach(`${base}/tasks`)).toBe(false);
+        expect(await browserCanReach(base, tes)).toBe(false);
     });
 
-    it("refuses services that don't answer", async () => {
-        const { browserCanReach } = await load({
-            "tes.example.org": networkError("ECONNREFUSED"),
-        });
-        expect(await browserCanReach(`${base}/tasks`)).toBe(false);
-    });
-
-    it("refuses services that answer with an error axios throws", async () => {
-        const { browserCanReach } = await load({
-            "tes.example.org": httpError(500),
-        });
-        expect(await browserCanReach(`${base}/tasks`)).toBe(false);
+    it.each([
+        ["a network error", networkError("ECONNREFUSED")],
+        ["an error axios throws", httpError(500)],
+    ])("offers services that don't answer, with a warning: %s", async (_, error) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { browserCanReach } = await load({ "tes.example.org": error });
+        // unknown: Krini's server may not reach what browsers can
+        expect(await browserCanReach(base, tes)).toBe(true);
+        expect(warn).toHaveBeenCalledWith(
+            expect.stringContaining("tes.example.org"),
+        );
     });
 
     it("skips the check without a valid APP_ORIGIN", async () => {
         vi.stubEnv("APP_ORIGIN", "not a URL");
         const { browserCanReach, options } = await load();
-        expect(await browserCanReach(`${base}/tasks`)).toBe(true);
+        expect(await browserCanReach(base, tes)).toBe(true);
         expect(options).not.toHaveBeenCalled();
     });
 
@@ -184,38 +225,40 @@ describe("browserCanReach", () => {
         const { browserCanReach, options } = await load({
             "tes.example.org": { status: 204, headers: {} },
         });
-        expect(await browserCanReach(`${base}/tasks`)).toBe(false);
+        expect(await browserCanReach(base, tes)).toBe(false);
         vi.setSystemTime(now + 10 * 60_000 - 1);
-        expect(await browserCanReach(`${base}/tasks`)).toBe(false);
+        expect(await browserCanReach(base, tes)).toBe(false);
         expect(options).toHaveBeenCalledTimes(1);
         vi.setSystemTime(now + 10 * 60_000);
         options.mockResolvedValue({ status: 204, headers: allowing, data: "" });
-        expect(await browserCanReach(`${base}/tasks`)).toBe(true);
+        expect(await browserCanReach(base, tes)).toBe(true);
         expect(options).toHaveBeenCalledTimes(2);
     });
 
     it("asks services that didn't answer again after a minute", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
         const { browserCanReach, options } = await load({
             "tes.example.org": networkError(),
         });
-        expect(await browserCanReach(`${base}/tasks`)).toBe(false);
+        expect(await browserCanReach(base, tes)).toBe(true);
         vi.setSystemTime(now + 60_000 - 1);
-        expect(await browserCanReach(`${base}/tasks`)).toBe(false);
+        expect(await browserCanReach(base, tes)).toBe(true);
         expect(options).toHaveBeenCalledTimes(1);
         vi.setSystemTime(now + 60_000);
-        options.mockResolvedValue({ status: 204, headers: allowing, data: "" });
-        expect(await browserCanReach(`${base}/tasks`)).toBe(true);
+        options.mockResolvedValue({ status: 204, headers: {}, data: "" });
+        expect(await browserCanReach(base, tes)).toBe(false);
         expect(options).toHaveBeenCalledTimes(2);
     });
 
-    it("keeps one answer per URL and origin", async () => {
-        const { browserCanReach, options } = await load();
-        await browserCanReach(`${base}/tasks`);
-        await browserCanReach("https://other.example.org/tasks");
+    it("keeps one answer per URL, request and origin", async () => {
+        const { browserCanReach, options, WES_REQUEST } = await load();
+        await browserCanReach(base, tes);
+        await browserCanReach(base, WES_REQUEST);
+        await browserCanReach("https://other.example.org", tes);
         vi.stubEnv("APP_ORIGIN", "https://new.example.org");
-        await browserCanReach(`${base}/tasks`);
-        await browserCanReach(`${base}/tasks`);
-        expect(options).toHaveBeenCalledTimes(3);
+        await browserCanReach(base, tes);
+        await browserCanReach(base, tes);
+        expect(options).toHaveBeenCalledTimes(4);
     });
 
     it("shares one preflight between concurrent checks", async () => {
@@ -226,8 +269,8 @@ describe("browserCanReach", () => {
                     answer = resolve;
                 }),
         });
-        const first = browserCanReach(`${base}/tasks`);
-        const second = browserCanReach(`${base}/tasks`);
+        const first = browserCanReach(base, tes);
+        const second = browserCanReach(base, tes);
         answer({ status: 204, headers: allowing, data: "" });
         expect(await Promise.all([first, second])).toEqual([true, true]);
         expect(options).toHaveBeenCalledTimes(1);
@@ -245,7 +288,7 @@ describe("withBrowserAccess", () => {
         const { withBrowserAccess, options } = await load({
             "a.example.org": { status: 204, headers: {} },
         });
-        expect(await withBrowserAccess(services, "/tasks")).toEqual([
+        expect(await withBrowserAccess(services, tes)).toEqual([
             { ...services[1], browserReachable: true },
             { ...services[2], browserReachable: true },
             { ...services[0], browserReachable: false },
@@ -263,7 +306,7 @@ describe("withBrowserAccess", () => {
         });
         const result = await withBrowserAccess(
             services,
-            "/tasks",
+            tes,
             (service) => service.id === "a",
         );
         expect(result.map((s) => [s.id, s.browserReachable])).toEqual([
@@ -280,7 +323,7 @@ describe("withBrowserAccess", () => {
             "a.example.org": { status: 204, headers: {} },
         });
         expect(
-            (await withBrowserAccess(services, "/tasks")).every(
+            (await withBrowserAccess(services, tes)).every(
                 (s) => s.browserReachable,
             ),
         ).toBe(true);
@@ -304,13 +347,13 @@ describe("withBrowserAccess", () => {
         const { withBrowserAccess } = await load(
             Object.fromEntries(many.map((s) => [`${s.id}.example.org`, slow])),
         );
-        const result = await withBrowserAccess(many, "/tasks");
+        const result = await withBrowserAccess(many, tes);
         expect(result.map((s) => s.id)).toEqual(many.map((s) => s.id));
         expect(most).toBe(8);
     });
 
     it("handles an empty list", async () => {
         const { withBrowserAccess } = await load();
-        expect(await withBrowserAccess([], "/tasks")).toEqual([]);
+        expect(await withBrowserAccess([], tes)).toEqual([]);
     });
 });

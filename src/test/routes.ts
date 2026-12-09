@@ -58,7 +58,7 @@ async function http() {
  * token (`src/lib/browser-access.ts`) */
 const allowingPreflight = {
     "access-control-allow-origin": appOrigin,
-    "access-control-allow-headers": "authorization",
+    "access-control-allow-headers": "authorization, content-type",
 };
 
 /**

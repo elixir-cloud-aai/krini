@@ -1,7 +1,7 @@
 import axios from "axios";
 import { NextResponse } from "next/server";
 import { axiosBase, deadline } from "@/lib/axios";
-import { withBrowserAccess } from "@/lib/browser-access";
+import { WES_REQUEST, withBrowserAccess } from "@/lib/browser-access";
 import {
     allowedServiceUrl,
     fetchRegistryServices,
@@ -160,7 +160,7 @@ async function loadServers(): Promise<CachedWESServer[]> {
     // that are down are shown as unavailable anyway
     return withBrowserAccess(
         servers,
-        "/runs",
+        WES_REQUEST,
         (server) => server.health.status !== "ok",
     );
 }
