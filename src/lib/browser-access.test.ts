@@ -203,6 +203,7 @@ describe("browserAccess", () => {
 
     it.each([
         ["a network error", networkError("ECONNREFUSED")],
+        ["a timeout", networkError("ECONNABORTED")],
         ["an error axios throws", httpError(500)],
     ])("offers services that don't answer, with a warning: %s", async (_, error) => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
