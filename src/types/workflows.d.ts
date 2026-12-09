@@ -11,6 +11,10 @@ export type WESServer = {
     updatedAt: string;
     url: string;
     version: string;
+    /** Whether the user's browser can call the service (CORS), or it
+     * wasn't checked; false: shown, but not selectable. Missing in answers
+     * of older versions (e.g. during a rolling update): selectable */
+    browserReachable?: boolean;
     health: {
         status: "ok" | "unreachable";
         reason?: string;

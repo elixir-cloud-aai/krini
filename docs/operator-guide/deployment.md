@@ -160,8 +160,12 @@ After starting Krini, or changing its settings, open these pages at
    registry can't be reached from Krini's server; a missing service means
    that its entry doesn't meet the conditions of [Cloud
    Registry](#cloud-registry).
-6. Select a service and list its tasks or runs: an error in the browser's console
-   that mentions CORS means that the service doesn't allow Krini's origin
+6. A service that is greyed out with "not reachable from the browser"
+   failed the [Browser check](#browser-check): its CORS settings don't
+   allow Krini's origin, or not for the request that the check names.
+   Select a service and list its tasks or runs: an error in the browser's console
+   that mentions CORS (also with the check on, for a service that didn't
+   answer the check or sends no CORS headers with other answers) means that the service doesn't allow Krini's origin
    (see [CORS configuration](#cors-configuration)), and `401` or `403`
    that it doesn't accept the token (see [TES and WES
    services](#tes-and-wes-services)).
@@ -211,6 +215,7 @@ server), and only the TES and WES services need CORS settings for Krini:
 | Login provider | Browser (redirects) and Krini's server (discovery, keys, token, user info) | See [Login](login.md#how-the-login-works) | Yes, to the user info endpoint, from Krini's server | No |
 | Cloud Registry | Krini's server | `GET /services` | No | No |
 | WES services and gateways | Krini's server | `GET /service-info`, to list and check them | No | No |
+| TES and WES services and gateways | Krini's server | `OPTIONS /tasks` (TES) or `OPTIONS /runs` (WES), a CORS preflight to check that browsers can reach them (see [Browser check](#browser-check)) | No | No |
 | WES services and gateways | Browser | Service info (for the workflow form) and runs: list, submit, status, cancel | Yes | Yes |
 | TES services and gateways | Browser | Tasks: list, create, get, cancel | Yes | Yes |
 
@@ -231,6 +236,10 @@ that list, Krini offers:
   service's info accepts only URLs without a port and with a path that
   ends with `/ga4gh/wes/v1`, e.g. `https://wes.example.org/ga4gh/wes/v1`.
 
+Of these, users can select only the services that allow Krini's origin
+(see [Browser check](#browser-check)); the others are listed last,
+greyed out.
+
 The URL of an entry must be the base URL of the API, as in the GA4GH
 service registry, e.g. `https://tes.example.org/ga4gh/tes/v1`: Krini
 appends the API paths (e.g. `/tasks`) to it.
@@ -240,7 +249,9 @@ appends the API paths (e.g. `/tasks`) to it.
     a user selects. Use a registry in which only administrators can
     register services (in the Cloud Registry, remove the
     `register-services` policy for regular users), so that nobody can add
-    a service that collects tokens. Filtering the list to verified
+    a service that collects tokens. Krini's server also contacts every TES
+    and WES service that the registry lists (see [Browser
+    check](#browser-check)), without a token. Filtering the list to verified
     services in Krini is planned
     ([krini#40](https://github.com/elixir-cloud-aai/krini/issues/40)).
 
@@ -304,6 +315,48 @@ from Krini's pages, so each of them must allow Krini's origin
 (`APP_ORIGIN`) in its CORS settings. The Cloud Registry and the login
 providers don't need to (see [Service
 configuration](#service-configuration)).
+
+### Browser check
+
+A service without these settings fails in the browser with "Failed to
+fetch", before anything is sent; services that sit behind a gateway,
+for example, are usually meant to be called by the gateway only. So
+Krini's server asks each TES and WES service of the registry as a browser
+would, with the CORS preflight of the request that needs most: for TES,
+creating a task (a JSON body with the token); for WES, listing runs with
+the token (run requests are multipart form data, which needs no more):
+
+```text
+OPTIONS <url>/tasks
+Origin: <APP_ORIGIN>
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization,content-type
+
+OPTIONS <url>/runs
+Origin: <APP_ORIGIN>
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization
+```
+
+A service passes if it answers with a `2xx` status, without a redirect,
+with `Access-Control-Allow-Origin` set to `APP_ORIGIN` or `*`, and each
+requested header among the `Access-Control-Allow-Headers`, by name or by
+`*` (which doesn't cover `Authorization`). The selectors list the
+services that fail last, greyed out with the reason "not reachable from
+the browser", and users can't select them; links to a task or run on
+such a service say so, too. A service that doesn't answer within 5
+seconds, can't be reached from Krini's server at all, or answers with a
+server error (`5xx`), `408` or `429`, stays
+selectable, as browsers may reach what Krini's server can't; Krini logs
+a warning that names its host. WES services whose service info Krini
+can't read aren't checked: they are listed as unreachable anyway. Krini
+keeps each answer for ten minutes, and asks services that didn't answer
+again after a minute, so a service whose settings you fixed can be
+selected within about ten minutes, without a restart. The check sends no token
+and needs no settings at the services beyond the CORS settings below.
+`SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:
+false`) switches it off; then every service can be selected (see
+[Configuration](configuration.md#settings)).
 
 ### Required CORS headers
 

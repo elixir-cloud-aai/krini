@@ -110,7 +110,7 @@ assert_eq "LOGIN_PROVIDERS from the Secret" "$(env_value LOGIN_PROVIDERS)" \
   "secret:krini-login-providers/login-providers"
 assert_eq "PORT" "$(env_value PORT)" "3000"
 assert_eq "no empty settings" \
-  "$(get Deployment '[.spec.template.spec.containers[0].env[].name | select(test("^(PRIVACY_|OIDC_|COMPUTE_|REDIRECT_)"))] | length')" "0"
+  "$(get Deployment '[.spec.template.spec.containers[0].env[].name | select(test("^(PRIVACY_|OIDC_|COMPUTE_|REDIRECT_|SERVICE_)"))] | length')" "0"
 assert_eq "container port" \
   "$(get Deployment '.spec.template.spec.containers[0].ports[0] | .name + ":" + (.containerPort | tostring)')" "http:3000"
 assert_eq "probes" \
@@ -169,6 +169,8 @@ assert_eq "privacy login notice" "$(env_value PRIVACY_LOGIN_NOTICE_URL)" "https:
 assert_eq "secret key" "$(env_value LOGIN_PROVIDERS)" "secret:krini-login-providers/providers.json"
 render --set config.redirectToAppOrigin=false
 assert_eq "redirectToAppOrigin off" "$(env_value REDIRECT_TO_APP_ORIGIN)" "false"
+render --set config.serviceCorsCheck=false
+assert_eq "serviceCorsCheck off" "$(env_value SERVICE_CORS_CHECK)" "false"
 # Not set at all, so that a value of "null" can't pass as unset
 assert_eq "built-in examples by default" \
   "$(get Deployment '[.spec.template.spec.containers[0].env[].name | select(test("_EXAMPLES$"))] | length')" "0"
@@ -362,6 +364,8 @@ assert_fails "extraEnv for a setting of the chart" "APP_ORIGIN" -f "${values}" \
   --set-json 'extraEnv=[{"name":"APP_ORIGIN","value":"https://other.example.org"}]'
 assert_fails "extraEnv for the redirect" "REDIRECT_TO_APP_ORIGIN" -f "${values}" \
   --set-json 'extraEnv=[{"name":"REDIRECT_TO_APP_ORIGIN","value":"false"}]'
+assert_fails "extraEnv for the CORS check" "SERVICE_CORS_CHECK" -f "${values}" \
+  --set-json 'extraEnv=[{"name":"SERVICE_CORS_CHECK","value":"false"}]'
 assert_fails "redirectToAppOrigin not a boolean" "redirectToAppOrigin" -f "${values}" \
   --set config.redirectToAppOrigin=no
 assert_fails "taskExamples not a list" "taskExamples" -f "${values}" \

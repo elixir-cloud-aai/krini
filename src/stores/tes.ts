@@ -16,5 +16,17 @@ export const useTESStore = create<TESStore>((set) => ({
 
     servers: [],
     serversLoaded: false,
-    setServers: (servers) => set({ servers, serversLoaded: true }),
+    // a selected service that is no longer offered is deselected
+    setServers: (servers) =>
+        set((state) => ({
+            servers,
+            serversLoaded: true,
+            selectedServer: servers.some(
+                (server) =>
+                    server.url === state.selectedServer &&
+                    server.browserReachable === false,
+            )
+                ? null
+                : state.selectedServer,
+        })),
 }));

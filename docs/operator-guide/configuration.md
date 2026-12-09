@@ -19,6 +19,7 @@ has no `NEXT_PUBLIC_*` variables):
 | `APP_ORIGIN` | yes | Origin at which browsers reach Krini: scheme, host and port if not the default, without path or trailing slash | none | `https://krini.example.org` |
 | `CLOUD_REGISTRY_URL` | yes | Base URL of the registry's API, to which Krini appends `/services`; no query or fragment | none | `https://registry.example.org/ga4gh/registry/v1` |
 | `REDIRECT_TO_APP_ORIGIN` | no | `true` or `false` | `true`: requests at other hosts are redirected to `APP_ORIGIN` | `false` |
+| `SERVICE_CORS_CHECK` | no | `true` or `false` | `true`: only TES and WES services that allow `APP_ORIGIN` (CORS) can be selected | `false` |
 | `OIDC_REDIRECT_URI` | no | URL of `/auth/api/callback` at `APP_ORIGIN` | `<APP_ORIGIN>/auth/api/callback` | `https://krini.example.org/auth/api/callback` |
 | `COMPUTE_ACCESS_REQUEST_URL` | no | URL | none: no link | `https://example.org/compute-access` |
 | `PRIVACY_CONTROLLER` | no | Text | none | `Example Institute, Example Street 1, Example City` |
@@ -77,6 +78,11 @@ APP_ORIGIN=http://localhost:3000
 # true; set to false to serve every host as is)
 REDIRECT_TO_APP_ORIGIN=
 
+# Offer only TES and WES services that allow Krini's origin (CORS), checked
+# with a preflight from Krini's server (default: true; set to false where
+# all services of the registry are known to allow it)
+SERVICE_CORS_CHECK=
+
 # Privacy notice (optional): the operator, a contact, and links to the
 # deployment's and the login provider's privacy notices
 PRIVACY_CONTROLLER=
@@ -115,6 +121,16 @@ PRIVACY_LOGIN_NOTICE_URL=
   `false` switches it off. Requests at internal addresses, as health
   checks use them, are never redirected. See [Several
   addresses](deployment.md#several-addresses).
+- `SERVICE_CORS_CHECK`: Whether Krini checks that users' browsers can
+  reach the TES and WES services of the registry. Browsers call the
+  selected service directly, so a service that doesn't allow
+  `APP_ORIGIN` in its CORS settings (e.g. one that sits behind a
+  gateway) fails there with "Failed to fetch". With the check, the
+  selectors still list such services, last and greyed out with the
+  reason "not reachable from the browser", but don't
+  let users select them. On by default; `false` switches it off, for
+  deployments whose services are all known to allow Krini's origin. See [Browser
+  check](deployment.md#browser-check).
 
 Make sure each OIDC client has the redirect URI of `OIDC_REDIRECT_URI`
 registered, e.g. for local development:

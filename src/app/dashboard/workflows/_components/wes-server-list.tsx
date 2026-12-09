@@ -17,6 +17,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
 import { useWESStore } from "@/stores/wes";
 
 function WESServerList() {
@@ -170,7 +171,10 @@ function WESServerList() {
                             <SelectItem
                                 key={server.id}
                                 value={server.url}
-                                disabled={server.health.status !== "ok"}
+                                disabled={
+                                    server.health.status !== "ok" ||
+                                    server.browserReachable === false
+                                }
                             >
                                 <div className="flex items-center justify-between gap-2 w-full">
                                     <div className="flex flex-col flex-1 min-w-0">
@@ -181,9 +185,17 @@ function WESServerList() {
                                             {server.name}
                                         </span>
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                            <span>
-                                                Health: {server.health.status}
-                                            </span>
+                                            {server.browserReachable !==
+                                            false ? (
+                                                <span>
+                                                    Health:{" "}
+                                                    {server.health.status}
+                                                </span>
+                                            ) : (
+                                                <span>
+                                                    {BROWSER_UNREACHABLE_REASON}
+                                                </span>
+                                            )}
                                             {server.health.status ===
                                                 "unreachable" && (
                                                 <span className="text-xs text-muted-foreground">

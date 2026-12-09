@@ -17,7 +17,19 @@ export const useWESStore = create<WESStore>((set, get) => ({
 
     servers: [],
     serversLoaded: false,
-    setServers: (servers) => set({ servers, serversLoaded: true }),
+    // a selected service that is no longer offered is deselected
+    setServers: (servers) =>
+        set((state) => ({
+            servers,
+            serversLoaded: true,
+            selectedServer: servers.some(
+                (server) =>
+                    server.url === state.selectedServer &&
+                    server.browserReachable === false,
+            )
+                ? null
+                : state.selectedServer,
+        })),
     getIdByServerURL: (url) =>
         get().servers.find((server) => server.url === url)?.id,
 }));

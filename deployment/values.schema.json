@@ -59,6 +59,10 @@
                     "type": "boolean",
                     "description": "Redirect requests at other hosts to APP_ORIGIN (REDIRECT_TO_APP_ORIGIN, passed only if false)"
                 },
+                "serviceCorsCheck": {
+                    "type": "boolean",
+                    "description": "Offer only TES and WES services that allow APP_ORIGIN (CORS) (SERVICE_CORS_CHECK, passed only if false)"
+                },
                 "oidcRedirectUri": {
                     "$ref": "#/$defs/url",
                     "description": "Callback URL of the login (OIDC_REDIRECT_URI)"

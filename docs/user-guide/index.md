@@ -13,6 +13,15 @@ Opening Krini takes you to the dashboard. Without login, the **Tasks** and
 served over `https`, and the service info page
 shows what a WES service supports (e.g. workflow languages and versions).
 
+Your browser calls the service you choose directly. Services that don't
+allow that (for example, services meant to be used only through a
+gateway) are listed last, greyed out, with the note "not reachable from
+the browser", and can't be selected. If your deployment offers a gateway
+(a service of type `tes-gateway` or `wes-gateway` in the registry),
+choose it instead: it forwards your tasks or runs to the services behind
+it. Whether Krini checks the services this way is up to your
+deployment's operator.
+
 ## Logging in
 
 Use **Login** to log in with your deployment's login provider. Krini then sends your access token

@@ -27,9 +27,20 @@ test.describe("anonymous visitors", () => {
             .getByRole("link", { name: "Workflows", exact: true })
             .click();
         await page.getByRole("combobox").click();
-        // only the https entry; the http entry and the TES are dropped
-        await expect(page.getByRole("option")).toHaveCount(1);
-        await expect(page.getByRole("option")).toContainText("Mock WES");
+        // only the https entries; the http entry and the TES are dropped
+        await expect(page.getByRole("option")).toHaveCount(2);
+        // the service that allows no browser (CORS) last, not selectable
+        await expect(page.getByRole("option").first()).toContainText(
+            "Mock WES",
+        );
+        const internal = page.getByRole("option").nth(1);
+        await expect(internal).toContainText("Internal WES");
+        await expect(internal).toContainText("not reachable from the browser");
+        await expect(internal).toHaveAttribute("aria-disabled", "true");
+        await internal.click({ force: true });
+        await expect(page.getByRole("combobox")).not.toContainText(
+            "Internal WES",
+        );
 
         // the mock WES has a port: the info page accepts it like the list
         await page.goto("/dashboard/workflows/service-info?id=mock-wes");
@@ -41,9 +52,20 @@ test.describe("anonymous visitors", () => {
     test("can browse the TES services of the registry", async ({ page }) => {
         await page.goto("/dashboard/tasks");
         await page.getByRole("combobox").click();
-        // only the https entry; the http entry and the WES are dropped
-        await expect(page.getByRole("option")).toHaveCount(1);
-        await expect(page.getByRole("option")).toContainText("Mock TES");
+        // only the https entries; the http entry and the WES are dropped
+        await expect(page.getByRole("option")).toHaveCount(2);
+        // the service that allows no browser (CORS) last, not selectable
+        await expect(page.getByRole("option").first()).toContainText(
+            "Mock TES",
+        );
+        const internal = page.getByRole("option").nth(1);
+        await expect(internal).toContainText("Internal TES");
+        await expect(internal).toContainText("not reachable from the browser");
+        await expect(internal).toHaveAttribute("aria-disabled", "true");
+        await internal.click({ force: true });
+        await expect(page.getByRole("combobox")).not.toContainText(
+            "Internal TES",
+        );
     });
 
     test("see hints on task details without a task or service", async ({
@@ -56,6 +78,16 @@ test.describe("anonymous visitors", () => {
         await page.goto("/dashboard/tasks/details?id=task-1");
         await expect(
             page.getByText("Select the TES instance of the task to view it."),
+        ).toBeVisible();
+
+        // a service that allows no browser (CORS) isn't selected by a link
+        await page.goto(
+            "/dashboard/tasks/details?id=task-1&service=no-cors-tes",
+        );
+        await expect(
+            page.getByText(
+                "The service of this task is not reachable from the browser.",
+            ),
         ).toBeVisible();
 
         // only services of the registry list: not the http entry

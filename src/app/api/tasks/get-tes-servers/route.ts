@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { allowedServiceUrl, fetchRegistryServices } from "@/lib/registry";
+import { TES_REQUEST, withBrowserAccess } from "@/lib/browser-access";
+import {
+    allowedServiceUrl,
+    fetchRegistryServices,
+    type RegistryService,
+} from "@/lib/registry";
 
 const REGISTRY_ERROR = {
     error: "Unable to fetch the service registry.",
@@ -19,9 +24,15 @@ export async function GET() {
                 ...service,
                 url: allowedServiceUrl(service.url),
             }))
-            .filter((service) => service.url !== null);
+            .filter(
+                (service): service is RegistryService & { url: string } =>
+                    service.url !== null,
+            );
 
-        return NextResponse.json(tesServices);
+        // the components call the selected service from the browser
+        return NextResponse.json(
+            await withBrowserAccess(tesServices, TES_REQUEST),
+        );
     } catch {
         return NextResponse.json(REGISTRY_ERROR, { status: 502 });
     }
