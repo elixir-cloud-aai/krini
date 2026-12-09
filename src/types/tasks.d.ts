@@ -11,9 +11,10 @@ export type TESServer = {
     updatedAt: string;
     url: string;
     version: string;
-    /** Whether the user's browser can call the service (CORS); false:
-     * shown, but not selectable */
-    browserReachable: boolean;
+    /** Whether the user's browser can call the service (CORS), or it
+     * wasn't checked; false: shown, but not selectable. Missing in answers
+     * of older versions (e.g. during a rolling update): selectable */
+    browserReachable?: boolean;
 };
 
 interface Organization {

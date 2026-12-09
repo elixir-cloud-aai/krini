@@ -230,7 +230,7 @@ export function ECCClientGa4ghWesRunClient({
         : undefined;
 
     // a link to a service that the selector doesn't offer
-    const blocked = linked !== undefined && !linked.browserReachable;
+    const blocked = linked?.browserReachable === false;
 
     useEffect(() => {
         if (linked && !blocked && linked.url !== selectedServer)

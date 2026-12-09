@@ -173,7 +173,7 @@ function WESServerList() {
                                 value={server.url}
                                 disabled={
                                     server.health.status !== "ok" ||
-                                    !server.browserReachable
+                                    server.browserReachable === false
                                 }
                             >
                                 <div className="flex items-center justify-between gap-2 w-full">
@@ -185,7 +185,8 @@ function WESServerList() {
                                             {server.name}
                                         </span>
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                            {server.browserReachable ? (
+                                            {server.browserReachable !==
+                                            false ? (
                                                 <span>
                                                     Health:{" "}
                                                     {server.health.status}

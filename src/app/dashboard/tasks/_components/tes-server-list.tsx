@@ -110,7 +110,7 @@ function TESServerList() {
                         <SelectItem
                             key={server.id}
                             value={server.url}
-                            disabled={!server.browserReachable}
+                            disabled={server.browserReachable === false}
                         >
                             <div className="flex flex-col min-w-0">
                                 <span
@@ -119,7 +119,7 @@ function TESServerList() {
                                 >
                                     {server.name}
                                 </span>
-                                {!server.browserReachable && (
+                                {server.browserReachable === false && (
                                     <span className="text-xs text-muted-foreground">
                                         {BROWSER_UNREACHABLE_REASON}
                                     </span>
