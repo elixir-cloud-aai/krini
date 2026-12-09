@@ -20,6 +20,8 @@ type ServiceEntry = {
  *   organization name
  */
 export function serviceDetails(service: ServiceEntry): string {
-    const organization = service.organization?.name?.trim();
+    // registry entries reach the selectors unchecked
+    const name: unknown = service.organization?.name;
+    const organization = typeof name === "string" ? name.trim() : "";
     return organization ? `${organization} · ${service.id}` : service.id;
 }

@@ -15,10 +15,16 @@ describe("serviceDetails", () => {
         ["no organization", undefined],
         ["an organization without a name", {}],
         ["a blank organization name", { name: "  " }],
+        // registry entries reach the selectors as they are
+        ["an organization name that isn't text", { name: 42 }],
+        ["an organization that isn't an object", "Example organization"],
     ])("names only the ID with %s", (_, organization) => {
-        expect(serviceDetails({ id: "org.example.tes", organization })).toBe(
-            "org.example.tes",
-        );
+        expect(
+            serviceDetails({
+                id: "org.example.tes",
+                organization: organization as { name?: string },
+            }),
+        ).toBe("org.example.tes");
     });
 
     it("trims the organization name", () => {
