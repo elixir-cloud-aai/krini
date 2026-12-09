@@ -31,6 +31,11 @@ config:
   # `APP_ORIGIN`, where the login works (`REDIRECT_TO_APP_ORIGIN`, passed
   # only if false); false to serve every host as is
   redirectToAppOrigin: true
+  # Offer only TES and WES services that allow `APP_ORIGIN` (CORS), checked
+  # with a preflight from Krini's server; the others are listed greyed out
+  # (`SERVICE_CORS_CHECK`, passed only if false); false where all services
+  # are known to allow it, or Krini's server can't reach them
+  serviceCorsCheck: true
   # Callback URL of the login (`OIDC_REDIRECT_URI`); Krini uses
   # `<APP_ORIGIN>/auth/api/callback` if empty
   oidcRedirectUri: ""
