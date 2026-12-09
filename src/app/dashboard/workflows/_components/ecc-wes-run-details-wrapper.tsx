@@ -12,10 +12,7 @@ import {
     type RunSchema,
     runSchemaState,
 } from "@/lib/run-schema";
-import {
-    BROWSER_UNREACHABLE_REASON,
-    UNAVAILABLE_REASON,
-} from "@/lib/service-availability";
+import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
 import type { TokenWesProvider } from "@/lib/service-providers";
 import { useWESStore } from "@/stores/wes";
 import { WESServerList } from "./wes-server-list";
@@ -232,13 +229,9 @@ export function ECCClientGa4ghWesRunClient({
         ? servers.find((server) => server.id === serviceId)
         : undefined;
 
-    // a link to a service that the selector doesn't offer: why not
-    const blocked =
-        linked?.browserAccess === "refused"
-            ? BROWSER_UNREACHABLE_REASON
-            : linked?.browserAccess === "unavailable"
-              ? UNAVAILABLE_REASON
-              : undefined;
+    // a link to a service that the selector hides; one that fails for now
+    // is tried, as the task or run may still be readable
+    const blocked = linked?.browserAccess === "refused";
 
     useEffect(() => {
         if (linked && !blocked && linked.url !== selectedServer)
@@ -256,7 +249,7 @@ export function ECCClientGa4ghWesRunClient({
     if (blocked) {
         return (
             <p className="p-4 text-sm text-muted-foreground text-center">
-                The service of this run is {blocked}.
+                The service of this run is {BROWSER_UNREACHABLE_REASON}.
             </p>
         );
     }

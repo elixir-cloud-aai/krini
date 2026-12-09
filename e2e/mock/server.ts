@@ -18,8 +18,10 @@
  *   `/no-cors/` that allow no browser (no CORS headers), as services
  *   behind a gateway, which the app hides; a WES and a TES service below
  *   `/failing/` whose preflights fail (`503`, `500`), which the app shows
- *   greyed out; and a WES and a TES service below `/no-answer/` that close
- *   the connection of preflights, which the app offers;
+ *   greyed out; a WES service below `/down/` whose service info fails
+ *   (`503`), which the app shows greyed out, too; and a WES and a TES
+ *   service below `/no-answer/` that close the connection of preflights,
+ *   which the app offers;
  * - `/mock/requests`, `/mock/tes-requests` and `/mock/reset` to inspect and
  *   clear the requests that the WES and TES services received;
  * - `/mock/refresh` to set how the provider answers refresh token grants
@@ -111,6 +113,8 @@ const noCorsPrefix = "/no-cors";
 const failingPrefix = "/failing";
 /** Prefix of the services that don't answer preflights */
 const noAnswerPrefix = "/no-answer";
+/** Prefix of a WES service whose service info fails */
+const downPrefix = "/down";
 const wordCountSchema: unknown = JSON.parse(
     readFileSync(join(import.meta.dirname, "word-count.schema.json"), "utf8"),
 );
@@ -172,6 +176,12 @@ const services = [
         name: "Failing TES",
         type: { group: "org.ga4gh", artifact: "tes", version: "1.1.0" },
         url: `https://127.0.0.1:${httpsPort}${failingPrefix}/ga4gh/tes/v1`,
+    },
+    {
+        id: "down-wes",
+        name: "Down WES",
+        type: { group: "org.ga4gh", artifact: "wes", version: "1.1.0" },
+        url: `https://127.0.0.1:${httpsPort}${downPrefix}/ga4gh/wes/v1`,
     },
     {
         id: "no-answer-wes",
@@ -736,6 +746,10 @@ async function handleHttps(req: IncomingMessage, res: ServerResponse) {
             return send(res, 200, serviceInfo, {});
         return send(res, 404, { msg: "not found" }, {});
     }
+
+    // a WES service whose service info fails
+    if (url.pathname.startsWith(`${downPrefix}/`))
+        return send(res, 503, { msg: "unavailable" }, {});
 
     // services that fail for now (preflights answer `503` or `500`), and
     // services that don't answer preflights (the connection is closed);

@@ -64,7 +64,9 @@ network policy restricts it). If services that users could use before
 are missing, fix their CORS settings (see [Required CORS
 headers](deployment.md#required-cors-headers)), or set
 `SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:
-false`) to offer every service as before.
+false`) to offer every service as before. While a rolling update runs,
+pages and replicas of different versions may meet: then services that
+refuse the browser can be listed as selectable until the update is done.
 
 Krini's Content Security Policy no longer allows images from any `https`
 origin: on the login page only from the origins of the login providers'

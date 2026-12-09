@@ -14,6 +14,9 @@ import {
 import { UNAVAILABLE_REASON } from "@/lib/service-availability";
 import { useTESStore } from "@/stores/tes";
 
+/** Interval of the checks of services that fail for now */
+const RECHECK_INTERVAL = 60_000;
+
 function TESServerList() {
     const servers = useTESStore((state) => state.servers);
     const serversLoaded = useTESStore((state) => state.serversLoaded);
@@ -28,6 +31,25 @@ function TESServerList() {
     const offered = servers.filter(
         (server) => server.browserAccess !== "refused",
     );
+
+    // services that fail for now are asked again after the minute that
+    // Krini's server keeps their result
+    const anyUnavailable = offered.some(
+        (server) => server.browserAccess === "unavailable",
+    );
+    useEffect(() => {
+        if (!anyUnavailable) return;
+        const timer = setInterval(async () => {
+            try {
+                const res = await fetch("/api/tasks/get-tes-servers");
+                const data: unknown = res.ok ? await res.json() : null;
+                if (Array.isArray(data)) setServers(data);
+            } catch {
+                // the next attempt follows in a minute
+            }
+        }, RECHECK_INTERVAL);
+        return () => clearInterval(timer);
+    }, [anyUnavailable, setServers]);
 
     useEffect(() => {
         if (serversLoaded) {

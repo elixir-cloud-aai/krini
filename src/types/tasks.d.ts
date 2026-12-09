@@ -1,3 +1,5 @@
+import type { BrowserAccess } from "@/lib/service-availability";
+
 export type TESServer = {
     contactUrl: string;
     createdAt: string;
@@ -16,7 +18,7 @@ export type TESServer = {
      * failed for now): shown greyed out; `refused`: hidden from the
      * selectors. Missing in answers of older versions (e.g. during a
      * rolling update): selectable */
-    browserAccess?: "ok" | "unavailable" | "refused";
+    browserAccess?: BrowserAccess;
 };
 
 interface Organization {

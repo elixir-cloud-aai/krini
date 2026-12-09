@@ -161,11 +161,25 @@ async function loadServers(): Promise<CachedWESServer[]> {
         });
     });
     // the components call the selected service from the browser; services
-    // that are down are shown as unavailable anyway
-    return withBrowserAccess(
+    // that are down are shown as unavailable anyway, so they go with the
+    // services whose check fails for now
+    const checked = await withBrowserAccess(
         servers,
         WES_REQUEST,
         (server) => server.health.status !== "ok",
+    );
+    const rank = (server: CachedWESServer) =>
+        server.browserAccess === "refused"
+            ? 2
+            : server.health.status !== "ok" ||
+                server.browserAccess === "unavailable"
+              ? 1
+              : 0;
+    // in registry order within each group
+    const position = (server: CachedWESServer) =>
+        servers.findIndex((s) => s.url === server.url && s.id === server.id);
+    return checked.sort(
+        (a, b) => rank(a) - rank(b) || position(a) - position(b),
     );
 }
 

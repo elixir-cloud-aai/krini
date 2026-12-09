@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { unselectableReason } from "@/lib/service-availability";
 import type { TESServer } from "@/types/tasks";
 
 interface TESStore {
@@ -24,8 +25,7 @@ export const useTESStore = create<TESStore>((set) => ({
             selectedServer: servers.some(
                 (server) =>
                     server.url === state.selectedServer &&
-                    server.browserAccess !== undefined &&
-                    server.browserAccess !== "ok",
+                    unselectableReason(server.browserAccess) !== undefined,
             )
                 ? null
                 : state.selectedServer,

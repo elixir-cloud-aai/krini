@@ -20,6 +20,9 @@ import {
 import { UNAVAILABLE_REASON } from "@/lib/service-availability";
 import { useWESStore } from "@/stores/wes";
 
+/** Interval of the checks of services that fail for now */
+const RECHECK_INTERVAL = 60_000;
+
 function WESServerList() {
     const servers = useWESStore((state) => state.servers);
     const serversLoaded = useWESStore((state) => state.serversLoaded);
@@ -29,13 +32,13 @@ function WESServerList() {
     const setSelectedServer = useWESStore((state) => state.setSelectedServer);
 
     const [loading, setLoading] = useState(!serversLoaded);
+    const [error, setError] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
 
     // services that refuse the browser (CORS) aren't offered at all
     const offered = servers.filter(
         (server) => server.browserAccess !== "refused",
     );
-    const [error, setError] = useState(false);
-    const [refreshing, setRefreshing] = useState(false);
 
     const fetchServers = useCallback(
         async (isBackground = false) => {
@@ -82,6 +85,21 @@ function WESServerList() {
 
         void fetchServers(false);
     }, [serversLoaded, fetchServers]);
+
+    // services that fail for now are asked again after the minute that
+    // Krini's server keeps the list
+    const anyUnavailable = offered.some(
+        (server) =>
+            server.health.status !== "ok" ||
+            server.browserAccess === "unavailable",
+    );
+    useEffect(() => {
+        if (!anyUnavailable) return;
+        const timer = setInterval(() => {
+            void fetchServers(true);
+        }, RECHECK_INTERVAL);
+        return () => clearInterval(timer);
+    }, [anyUnavailable, fetchServers]);
 
     const handleRetry = () => {
         setLoading(true);

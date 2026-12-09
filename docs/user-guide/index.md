@@ -18,7 +18,8 @@ allow that (for example, services meant to be used only through a
 gateway) aren't listed; a link to a task or run on such a service says
 that it is "not reachable from the browser". Services that should work
 but fail right now are listed last, greyed out, with the note "currently
-unavailable", and can't be selected; try again in a minute or two. If
+unavailable", and can't be selected; the page checks them again every
+minute, so they come back on their own. If
 your deployment offers a gateway
 (a service of type `tes-gateway` or `wes-gateway` in the registry),
 choose it instead: it forwards your tasks or runs to the services behind

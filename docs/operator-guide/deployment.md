@@ -166,7 +166,7 @@ After starting Krini, or changing its settings, open these pages at
    or not for the request that the check names. A service that is greyed
    out with "currently unavailable" answered the check with a server
    error (`5xx`), `408` or `429`, or (WES) its service info failed.
-   Select a service and list its tasks or runs: an error in the browser's console
+7. Select a service and list its tasks or runs: an error in the browser's console
    that mentions CORS (also with the check on, for a service that didn't
    answer the check or sends no CORS headers with other answers) means that the service doesn't allow Krini's origin
    (see [CORS configuration](#cors-configuration)), and `401` or `403`
@@ -344,7 +344,7 @@ Access-Control-Request-Headers: authorization
 A service passes if it answers with a `2xx` status, without a redirect,
 with `Access-Control-Allow-Origin` set to `APP_ORIGIN` or `*`, and each
 requested header among the `Access-Control-Allow-Headers`, by name or by
-`*` (which doesn't cover `Authorization`). The answers fall into three
+`*` (which doesn't cover `Authorization`). The answers fall into four
 cases:
 
 | Answer | Meaning | Selectors | Asked again after |
@@ -355,13 +355,15 @@ cases:
 | No answer: no answer within 5 seconds, or no connection from Krini's server | Unknown: browsers may reach what Krini's server can't | Selectable; Krini logs a warning that names its host | 1 minute |
 
 Links to a task or run on a hidden service say that it is "not
-reachable from the browser"; links to one that is greyed out say that it
-is "currently unavailable". WES services whose service info Krini can't
-read aren't checked: they are greyed out as "currently unavailable"
-anyway (see [Cloud Registry](#cloud-registry)), and the list of WES
-services is kept for a minute. So a service whose settings you fixed can
-be selected within about ten minutes, and one that came back within
-about a minute, without a restart. The check sends no token
+reachable from the browser"; links to one that is greyed out open the
+task or run, which may still be readable. WES services whose service
+info Krini can't read aren't checked: they are greyed out as "currently
+unavailable" anyway (see [Cloud Registry](#cloud-registry)), and the
+list of WES services is kept for a minute. While a selector lists a
+service that is greyed out, the page asks for the list again every
+minute. So a service whose settings you fixed can be selected within
+about ten minutes, and one that came back within about two minutes,
+without a restart or a reload. The check sends no token
 and needs no settings at the services beyond the CORS settings below.
 `SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:
 false`) switches it off; then every service can be selected (see

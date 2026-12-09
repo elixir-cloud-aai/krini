@@ -19,6 +19,7 @@
 import { AxiosHeaders } from "axios";
 import { axiosBase, deadline } from "@/lib/axios";
 import { getAppOrigin } from "@/lib/oidc/providers";
+import type { BrowserAccess } from "@/lib/service-availability";
 
 const TIMEOUT = 5_000;
 const ANSWER_TTL = 10 * 60_000;
@@ -51,15 +52,15 @@ export const WES_REQUEST: BrowserRequest = {
     headers: ["authorization"],
 };
 
-/**
- * Whether a browser at Krini's origin can use a service:
+/*
+ * `BrowserAccess`, whether a browser at Krini's origin can use a service:
  * - `ok`: the preflight allows the request, or it got no answer, or the
  *   service wasn't checked: selectable;
  * - `unavailable`: the preflight failed for now (`5xx`, `408`, `429`):
  *   shown greyed out;
  * - `refused`: the answer doesn't allow the request: hidden.
  */
-export type BrowserAccess = "ok" | "unavailable" | "refused";
+export type { BrowserAccess };
 
 /** Result of a preflight: the access, and how long to keep it */
 type Check = { access: BrowserAccess; ttl: number };

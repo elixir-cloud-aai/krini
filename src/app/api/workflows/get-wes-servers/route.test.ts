@@ -236,6 +236,27 @@ describe("GET /api/workflows/get-wes-servers", () => {
         ]);
     });
 
+    it("lists services whose health check fails with the unavailable ones", async () => {
+        const { GET } = await load(
+            [
+                service("blocked", urlOf("blocked")),
+                service("failing", urlOf("failing")),
+                service("down", urlOf("down")),
+                service("wes", urlOf("wes")),
+            ],
+            { down: httpError(503) },
+            ["blocked.example.org"],
+            ["failing.example.org"],
+        );
+        const body = await (await GET()).json();
+        expect(body.map((val: { id: string }) => val.id)).toEqual([
+            "wes",
+            "failing",
+            "down",
+            "blocked",
+        ]);
+    });
+
     it("caches the list for a minute", async () => {
         const { GET, get } = await load(
             [service("wes", urlOf("wes")), service("down", urlOf("down"))],

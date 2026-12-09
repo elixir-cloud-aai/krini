@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { unselectableReason } from "@/lib/service-availability";
 import type { WESServer } from "@/types/workflows";
 
 interface WESStore {
@@ -25,8 +26,7 @@ export const useWESStore = create<WESStore>((set, get) => ({
             selectedServer: servers.some(
                 (server) =>
                     server.url === state.selectedServer &&
-                    server.browserAccess !== undefined &&
-                    server.browserAccess !== "ok",
+                    unselectableReason(server.browserAccess) !== undefined,
             )
                 ? null
                 : state.selectedServer,
