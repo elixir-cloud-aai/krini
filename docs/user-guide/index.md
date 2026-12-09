@@ -161,8 +161,8 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
   (without it, the expiry is shown as unknown), and
   refuses links that have expired already. The result of a copy shows
   below the action. The menu stays open until you click Copy again,
-  click outside it or press Escape; only one Copy menu is open at a
-  time.
+  click outside it, press Escape or move the focus out of it; only one
+  Copy menu is open at a time.
 - **Previews** of tables and HTML reports read the file from the
   route's inline mode (`?inline=1`), which sends the file itself. Reports
   are shown only in a sandboxed frame, in which none of their scripts
