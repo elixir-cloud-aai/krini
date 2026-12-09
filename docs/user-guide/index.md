@@ -16,10 +16,11 @@ shows what a WES service supports (e.g. workflow languages and versions).
 Your browser calls the service you choose directly. Services that don't
 allow that (for example, services meant to be used only through a
 gateway) are listed last, greyed out, with the note "not reachable from
-the browser; use the gateway", and can't be selected: choose the gateway
-(e.g. a TES gateway such as proTES) instead, which forwards your tasks to
-the services behind it. Which services Krini checks this way is up to
-your deployment's operator.
+the browser", and can't be selected. If your deployment offers a gateway
+(a service of type `tes-gateway` or `wes-gateway` in the registry),
+choose it instead: it forwards your tasks or runs to the services behind
+it. Whether Krini checks the services this way is up to your
+deployment's operator.
 
 ## Logging in
 

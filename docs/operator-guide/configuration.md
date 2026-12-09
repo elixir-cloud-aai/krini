@@ -127,7 +127,7 @@ PRIVACY_LOGIN_NOTICE_URL=
   `APP_ORIGIN` in its CORS settings (e.g. one that sits behind a
   gateway) fails there with "Failed to fetch". With the check, the
   selectors still list such services, last and greyed out with the
-  reason "not reachable from the browser; use the gateway", but don't
+  reason "not reachable from the browser", but don't
   let users select them. On by default; `false` switches it off, for
   deployments whose services are all known to allow Krini's origin, or
   where Krini's server can't reach the services. See [Browser

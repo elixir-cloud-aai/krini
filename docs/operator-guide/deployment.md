@@ -160,8 +160,11 @@ After starting Krini, or changing its settings, open these pages at
    registry can't be reached from Krini's server; a missing service means
    that its entry doesn't meet the conditions of [Cloud
    Registry](#cloud-registry).
-6. Select a service and list its tasks or runs: an error in the browser's console
-   that mentions CORS means that the service doesn't allow Krini's origin
+6. A service that is greyed out with "not reachable from the browser"
+   failed the [Browser check](#browser-check): its CORS settings don't
+   allow Krini's origin, or Krini's server can't reach it.
+   Select a service and list its tasks or runs: an error in the browser's console
+   that mentions CORS (with `SERVICE_CORS_CHECK=false`) means that the service doesn't allow Krini's origin
    (see [CORS configuration](#cors-configuration)), and `401` or `403`
    that it doesn't accept the token (see [TES and WES
    services](#tes-and-wes-services)).
@@ -330,7 +333,7 @@ within 5 seconds, with `Access-Control-Allow-Origin` set to `APP_ORIGIN`
 or `*` and `Authorization` among the `Access-Control-Allow-Headers` (a
 `*` there doesn't cover `Authorization`). The selectors list the services
 that fail last, greyed out with the reason "not reachable from the
-browser; use the gateway", and users can't select them. WES services
+browser", and users can't select them. WES services
 whose service info Krini can't read aren't checked: they are listed as
 unreachable anyway. Krini keeps each answer for ten minutes, and the
 lack of an answer for one minute, so a service whose settings you fixed

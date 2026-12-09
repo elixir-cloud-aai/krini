@@ -35,10 +35,12 @@ test.describe("anonymous visitors", () => {
         );
         const internal = page.getByRole("option").nth(1);
         await expect(internal).toContainText("Internal WES");
-        await expect(internal).toContainText(
-            "not reachable from the browser; use the gateway",
-        );
+        await expect(internal).toContainText("not reachable from the browser");
         await expect(internal).toHaveAttribute("aria-disabled", "true");
+        await internal.click({ force: true });
+        await expect(page.getByRole("combobox")).not.toContainText(
+            "Internal WES",
+        );
 
         // the mock WES has a port: the info page accepts it like the list
         await page.goto("/dashboard/workflows/service-info?id=mock-wes");
@@ -58,9 +60,7 @@ test.describe("anonymous visitors", () => {
         );
         const internal = page.getByRole("option").nth(1);
         await expect(internal).toContainText("Internal TES");
-        await expect(internal).toContainText(
-            "not reachable from the browser; use the gateway",
-        );
+        await expect(internal).toContainText("not reachable from the browser");
         await expect(internal).toHaveAttribute("aria-disabled", "true");
         await internal.click({ force: true });
         await expect(page.getByRole("combobox")).not.toContainText(
