@@ -12,6 +12,9 @@ Opening Krini takes you to the dashboard. Without login, the **Tasks** and
 **Workflows** pages list the TES and WES services of the registry that are
 served over `https`, and the service info page
 shows what a WES service supports (e.g. workflow languages and versions).
+Below each service's name, the selectors show the organization that runs
+it and its ID in the registry (for example, "Example organization ·
+org.example.tes"), so services of the same name can be told apart.
 
 Your browser calls the service you choose directly. Services that don't
 allow that (for example, services meant to be used only through a
