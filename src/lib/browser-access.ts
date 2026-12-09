@@ -120,6 +120,14 @@ async function preflight(
             maxContentLength: MAX_BYTES,
             validateStatus: () => true,
         });
+        // a server error, a timeout or rate limiting says nothing about
+        // CORS: no answer
+        if (
+            response.status >= 500 ||
+            response.status === 408 ||
+            response.status === 429
+        )
+            return noAnswer(endpoint, `status ${response.status}`);
         return {
             reachable: allowsBrowser(
                 response.status,
@@ -130,12 +138,26 @@ async function preflight(
             answered: true,
         };
     } catch {
-        // unknown: Krini's server may not reach what browsers can
-        console.warn(
-            `Krini: no answer to the CORS preflight of ${new URL(endpoint).host}; offering the service (see docs/operator-guide/deployment.md, Browser check)`,
-        );
-        return { reachable: true, answered: false };
+        return noAnswer(endpoint, "no response");
     }
+}
+
+/**
+ * The result of a preflight without a usable answer: unknown, so the
+ * service is offered (Krini's server may not reach what browsers can),
+ * with a warning
+ * @param endpoint URL of the request
+ * @param what What came instead of an answer
+ * @returns The result
+ */
+function noAnswer(
+    endpoint: string,
+    what: string,
+): { reachable: boolean; answered: boolean } {
+    console.warn(
+        `Krini: no answer to the CORS preflight of ${new URL(endpoint).host} (${what}); offering the service (see docs/operator-guide/deployment.md, Browser check)`,
+    );
+    return { reachable: true, answered: false };
 }
 
 /**

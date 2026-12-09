@@ -80,7 +80,6 @@ test.describe("anonymous visitors", () => {
             page.getByText("Select the TES instance of the task to view it."),
         ).toBeVisible();
 
-        // only services of the registry list: not the http entry
         // a service that allows no browser (CORS) isn't selected by a link
         await page.goto(
             "/dashboard/tasks/details?id=task-1&service=no-cors-tes",
@@ -91,6 +90,7 @@ test.describe("anonymous visitors", () => {
             ),
         ).toBeVisible();
 
+        // only services of the registry list: not the http entry
         await page.goto("/dashboard/tasks/details?id=task-1&service=plain-tes");
         await expect(
             page.getByText(

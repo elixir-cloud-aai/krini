@@ -106,7 +106,7 @@ describe("GET /api/tasks/get-tes-servers", () => {
             reachable(tes),
             { ...blocked, browserReachable: false },
         ]);
-        // the preflight goes to the list endpoint
+        // the preflight is that of creating a task
         expect(options.mock.calls.map((call) => call[0]).sort()).toEqual([
             "https://blocked.example.org/ga4gh/tes/v1/tasks",
             "https://tes.example.org/ga4gh/tes/v1/tasks",

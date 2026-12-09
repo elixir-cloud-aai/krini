@@ -164,7 +164,8 @@ After starting Krini, or changing its settings, open these pages at
    failed the [Browser check](#browser-check): its CORS settings don't
    allow Krini's origin, or not for the request that the check names.
    Select a service and list its tasks or runs: an error in the browser's console
-   that mentions CORS (with `SERVICE_CORS_CHECK=false`) means that the service doesn't allow Krini's origin
+   that mentions CORS (also with the check on, for a service that didn't
+   answer the check or sends no CORS headers with other answers) means that the service doesn't allow Krini's origin
    (see [CORS configuration](#cors-configuration)), and `401` or `403`
    that it doesn't accept the token (see [TES and WES
    services](#tes-and-wes-services)).
@@ -344,13 +345,14 @@ requested header among the `Access-Control-Allow-Headers`, by name or by
 services that fail last, greyed out with the reason "not reachable from
 the browser", and users can't select them; links to a task or run on
 such a service say so, too. A service that doesn't answer within 5
-seconds, or can't be reached from Krini's server at all, stays
+seconds, can't be reached from Krini's server at all, or answers with a
+server error (`5xx`), `408` or `429`, stays
 selectable, as browsers may reach what Krini's server can't; Krini logs
 a warning that names its host. WES services whose service info Krini
 can't read aren't checked: they are listed as unreachable anyway. Krini
 keeps each answer for ten minutes, and asks services that didn't answer
 again after a minute, so a service whose settings you fixed can be
-selected within ten minutes, without a restart. The check sends no token
+selected within about ten minutes, without a restart. The check sends no token
 and needs no settings at the services beyond the CORS settings below.
 `SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:
 false`) switches it off; then every service can be selected (see

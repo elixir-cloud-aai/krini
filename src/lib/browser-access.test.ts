@@ -214,6 +214,31 @@ describe("browserCanReach", () => {
         );
     });
 
+    it.each([
+        500, 502, 503, 408, 429,
+    ])("takes status %i for no answer, asked again after a minute", async (status) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { browserCanReach, options } = await load({
+            "tes.example.org": { status, headers: {} },
+        });
+        expect(await browserCanReach(base, tes)).toBe(true);
+        expect(warn).toHaveBeenCalledWith(
+            expect.stringContaining(`status ${status}`),
+        );
+        vi.setSystemTime(now + 60_000);
+        await browserCanReach(base, tes);
+        expect(options).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        404, 405, 403,
+    ])("takes status %i for an answer that refuses", async (status) => {
+        const { browserCanReach } = await load({
+            "tes.example.org": { status, headers: allowing },
+        });
+        expect(await browserCanReach(base, tes)).toBe(false);
+    });
+
     it("skips the check without a valid APP_ORIGIN", async () => {
         vi.stubEnv("APP_ORIGIN", "not a URL");
         const { browserCanReach, options } = await load();
