@@ -6,8 +6,8 @@
       "name": "krini",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
-        "@elixir-cloud/tes": "file:./vendor/cloud-components/elixir-cloud-tes-2.0.0-alpha.51-io.7161ea6.tgz",
-        "@elixir-cloud/wes": "file:./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.7161ea6.tgz",
+        "@elixir-cloud/tes": "file:./vendor/cloud-components/elixir-cloud-tes-2.0.0-alpha.51-io.f79aa61.tgz",
+        "@elixir-cloud/wes": "file:./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.f79aa61.tgz",
         "axios": "^1.20.0",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.0",
@@ -41,7 +41,7 @@
     "sharp",
   ],
   "overrides": {
-    "@elixir-cloud/design": "file:./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.7161ea6.tgz",
+    "@elixir-cloud/design": "file:./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.f79aa61.tgz",
     "body-parser": "^2.4.0",
     "systeminformation": "^5.33.16",
   },
@@ -134,11 +134,11 @@
 
     "@dotenvx/primitives": ["@dotenvx/primitives@0.8.0", "", {}, "sha512-VYJy0uhFm9zTJ1TxBaW/pA8bjbOM/OttaNMwZ1RHG4JKyRG7DhSdiqD1ipQoAyoD22olUtxbP78W9xY3Wd11bg=="],
 
-    "@elixir-cloud/design": ["@elixir-cloud/design@./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.7161ea6.tgz", { "dependencies": { "@lit/react": "^1.0.2", "ace-builds": "^1.35.0", "dom-accessibility-api": "^0.7.1", "lit": "^2.8.0" } }, "sha512-GbF/VXTev0ppHtgy99dT+yW2CY1rRjBso/WDFUjA+wQUQaPDUHfjr2YpoLDs237stVUzrS5uMRIzq2NssmhqAQ=="],
+    "@elixir-cloud/design": ["@elixir-cloud/design@./vendor/cloud-components/elixir-cloud-design-2.0.0-alpha.51-io.f79aa61.tgz", { "dependencies": { "@lit/react": "^1.0.2", "ace-builds": "^1.35.0", "dom-accessibility-api": "^0.7.1", "lit": "^2.8.0" } }, "sha512-bjA9manPzvngoCZ2pA/hXqUh+/4Ikb1A8/9Wu/Ga6peOMunQDfJAvPAoQG6Q66ViPro6jxcK+hZHn1alYsmdqQ=="],
 
-    "@elixir-cloud/tes": ["@elixir-cloud/tes@./vendor/cloud-components/elixir-cloud-tes-2.0.0-alpha.51-io.7161ea6.tgz", { "dependencies": { "@elixir-cloud/design": "2.0.0-alpha.51-io.7161ea6", "@lit/react": "^1.0.2", "lit": "^2.8.0" } }, "sha512-+C1sGp6Q77OaMnB58LCg7n/LNOi8x2hGXdl/6hp1YYMnuYR8oKVIuvu5qtTO3MpnMWBgG5We7d3a2brkS2olkg=="],
+    "@elixir-cloud/tes": ["@elixir-cloud/tes@./vendor/cloud-components/elixir-cloud-tes-2.0.0-alpha.51-io.f79aa61.tgz", { "dependencies": { "@elixir-cloud/design": "2.0.0-alpha.51-io.f79aa61", "@lit/react": "^1.0.2", "lit": "^2.8.0" } }, "sha512-5eD4ae559dJWwbxPAIfZsQkU85RB2Na1/w+0io/HCaAvwHqH3VgG4/YZSWKzjcDwA1fysHbdEDLcMPnVIz5lRQ=="],
 
-    "@elixir-cloud/wes": ["@elixir-cloud/wes@./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.7161ea6.tgz", { "dependencies": { "@elixir-cloud/design": "2.0.0-alpha.51-io.7161ea6", "@hyperjump/browser": "^1.6.0", "@hyperjump/json-schema": "^1.18.1", "@lit/react": "^1.0.2", "lit": "^2.8.0", "markdown-it": "^15.0.3" } }, "sha512-KSADxjJ9W7F7cLRt1Qbq3Jwz9w2EYVyQEe/Ok1NozTrs/iOdAIfnNpKEXS+u2l3FKmRC0qQhoYYDytLETPFLCw=="],
+    "@elixir-cloud/wes": ["@elixir-cloud/wes@./vendor/cloud-components/elixir-cloud-wes-2.0.0-alpha.51-io.f79aa61.tgz", { "dependencies": { "@elixir-cloud/design": "2.0.0-alpha.51-io.f79aa61", "@hyperjump/browser": "^1.6.0", "@hyperjump/json-schema": "^1.18.1", "@lit/react": "^1.0.2", "lit": "^2.8.0", "markdown-it": "^15.0.3" } }, "sha512-DLS7G2g/5eD3cNRWEsPF4Cszms+2DA1j9kUfpwz8SY/KIvngbPKFFQYRNkzAYvy72BL4laG6gCJXPFQJaqEuMA=="],
 
     "@emnapi/core": ["@emnapi/core@2.0.0-beta.2", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A=="],
 
