@@ -39,6 +39,8 @@ test.describe("anonymous visitors", () => {
         );
         const internal = page.getByRole("option").nth(1);
         await expect(internal).toContainText("Internal WES");
+        // without an organization, the ID alone
+        await expect(internal).toContainText(/Internal WESno-cors-wes/);
         await expect(internal).toContainText("not reachable from the browser");
         await expect(internal).toHaveAttribute("aria-disabled", "true");
         await internal.click({ force: true });
@@ -63,13 +65,14 @@ test.describe("anonymous visitors", () => {
             "Mock TES",
         );
         // the organization and the ID tell services of one name apart, as
-        // for WES; without an organization, the ID alone
+        // for WES
         await expect(page.getByRole("option").first()).toContainText(
             "Mock organization · mock-tes",
         );
         const internal = page.getByRole("option").nth(1);
         await expect(internal).toContainText("Internal TES");
-        await expect(internal).toContainText("no-cors-tes");
+        // without an organization, the ID alone
+        await expect(internal).toContainText(/Internal TESno-cors-tes/);
         await expect(internal).toContainText("not reachable from the browser");
         await expect(internal).toHaveAttribute("aria-disabled", "true");
         await internal.click({ force: true });
