@@ -18,6 +18,7 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
+import { serviceDetails } from "@/lib/service-label";
 import { useWESStore } from "@/stores/wes";
 
 function WESServerList() {
@@ -183,6 +184,12 @@ function WESServerList() {
                                             title={server.name}
                                         >
                                             {server.name}
+                                        </span>
+                                        <span
+                                            className="block truncate text-xs text-muted-foreground"
+                                            title={serviceDetails(server)}
+                                        >
+                                            {serviceDetails(server)}
                                         </span>
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             {server.browserReachable !==

@@ -12,6 +12,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { BROWSER_UNREACHABLE_REASON } from "@/lib/service-availability";
+import { serviceDetails } from "@/lib/service-label";
 import { useTESStore } from "@/stores/tes";
 
 function TESServerList() {
@@ -114,10 +115,16 @@ function TESServerList() {
                         >
                             <div className="flex flex-col min-w-0">
                                 <span
-                                    className="block truncate"
+                                    className="block truncate font-medium"
                                     title={server.name}
                                 >
                                     {server.name}
+                                </span>
+                                <span
+                                    className="block truncate text-xs text-muted-foreground"
+                                    title={serviceDetails(server)}
+                                >
+                                    {serviceDetails(server)}
                                 </span>
                                 {server.browserReachable === false && (
                                     <span className="text-xs text-muted-foreground">

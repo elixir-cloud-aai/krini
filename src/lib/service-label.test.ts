@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { serviceDetails } from "./service-label";
+
+describe("serviceDetails", () => {
+    it("names the organization and the service ID", () => {
+        expect(
+            serviceDetails({
+                id: "org.example.tes",
+                organization: { name: "Example organization" },
+            }),
+        ).toBe("Example organization · org.example.tes");
+    });
+
+    it.each([
+        ["no organization", undefined],
+        ["an organization without a name", {}],
+        ["a blank organization name", { name: "  " }],
+    ])("names only the ID with %s", (_, organization) => {
+        expect(serviceDetails({ id: "org.example.tes", organization })).toBe(
+            "org.example.tes",
+        );
+    });
+
+    it("trims the organization name", () => {
+        expect(
+            serviceDetails({ id: "a", organization: { name: " Org " } }),
+        ).toBe("Org · a");
+    });
+});

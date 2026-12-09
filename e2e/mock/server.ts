@@ -134,6 +134,7 @@ const services = [
         id: "mock-tes",
         name: "Mock TES",
         type: { group: "org.ga4gh", artifact: "tes", version: "1.1.0" },
+        organization: { name: "Mock organization", url: "https://example.org" },
         url: tesUrl,
     },
     {
