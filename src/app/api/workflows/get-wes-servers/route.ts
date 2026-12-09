@@ -1,6 +1,7 @@
 import axios from "axios";
 import { NextResponse } from "next/server";
 import { axiosBase, deadline } from "@/lib/axios";
+import { withBrowserAccess } from "@/lib/browser-access";
 import {
     allowedServiceUrl,
     fetchRegistryServices,
@@ -18,13 +19,15 @@ const REGISTRY_ERROR = {
 
 type WESService = RegistryService & { url: string };
 
-type CachedWESServer = WESService & {
+type ProbedWESServer = WESService & {
     health: {
         status: "ok" | "unreachable";
         reason?: string;
     };
     serviceInfo: WESServiceInfo | null;
 };
+
+type CachedWESServer = ProbedWESServer & { browserReachable: boolean };
 
 let cache: {
     data: CachedWESServer[];
@@ -110,7 +113,10 @@ async function probeWithConcurrencyLimit<T>(
     return results;
 }
 
-/** Read the registry and probe its WES services, in registry order */
+/**
+ * Read the registry and probe its WES services, in registry order, those
+ * that browsers can't reach last
+ */
 async function loadServers(): Promise<CachedWESServer[]> {
     const services = await fetchRegistryServices();
 
@@ -134,7 +140,7 @@ async function loadServers(): Promise<CachedWESServer[]> {
         MAX_CONCURRENCY,
     );
 
-    const servers: CachedWESServer[] = [];
+    const servers: ProbedWESServer[] = [];
     wesServices.forEach((service, i) => {
         const probe = probes[i];
         if (probe.status === "invalid") return;
@@ -150,7 +156,13 @@ async function loadServers(): Promise<CachedWESServer[]> {
             serviceInfo: probe.status === "valid" ? probe.serviceInfo : null,
         });
     });
-    return servers;
+    // the components call the selected service from the browser; services
+    // that are down are shown as unavailable anyway
+    return withBrowserAccess(
+        servers,
+        "/runs",
+        (server) => server.health.status !== "ok",
+    );
 }
 
 export async function GET() {

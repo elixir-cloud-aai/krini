@@ -11,6 +11,9 @@ export type WESServer = {
     updatedAt: string;
     url: string;
     version: string;
+    /** Whether the user's browser can call the service (CORS); false:
+     * shown, but not selectable */
+    browserReachable: boolean;
     health: {
         status: "ok" | "unreachable";
         reason?: string;

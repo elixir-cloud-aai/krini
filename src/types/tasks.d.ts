@@ -11,6 +11,9 @@ export type TESServer = {
     updatedAt: string;
     url: string;
     version: string;
+    /** Whether the user's browser can call the service (CORS); false:
+     * shown, but not selectable */
+    browserReachable: boolean;
 };
 
 interface Organization {

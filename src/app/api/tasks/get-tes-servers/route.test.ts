@@ -3,6 +3,7 @@ import {
     http,
     httpError,
     networkError,
+    preflights,
     registryUrl,
     setUp,
 } from "@/test/routes";
@@ -13,6 +14,9 @@ const service = (id: string, artifact: string, url?: string) => ({
     type: { group: "org.ga4gh", artifact, version: "1.1.0" },
 });
 
+/** A service as the route lists it: one that browsers can reach */
+const reachable = <T>(entry: T) => ({ ...entry, browserReachable: true });
+
 const REGISTRY_ERROR = {
     error: "Unable to fetch the service registry.",
 };
@@ -20,14 +24,16 @@ const REGISTRY_ERROR = {
 /**
  * Get the TES list for a registry reply
  * @param reply Result of the registry request: data, or an error to throw
+ * @param refusing Host names of services that allow no browser (CORS)
  */
-async function tesServers(reply: unknown) {
+async function tesServers(reply: unknown, refusing: string[] = []) {
     setUp();
+    const options = await preflights(refusing);
     const get = vi.spyOn(await http(), "get");
     if (reply instanceof Error) get.mockRejectedValue(reply);
     else get.mockResolvedValue({ status: 200, data: reply });
     const { GET } = await import("./route");
-    return { response: await GET(), get };
+    return { response: await GET(), get, options };
 }
 
 describe("GET /api/tasks/get-tes-servers", () => {
@@ -42,7 +48,10 @@ describe("GET /api/tasks/get-tes-servers", () => {
             null,
         ]);
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual([tes, gateway]);
+        expect(await response.json()).toEqual([
+            reachable(tes),
+            reachable(gateway),
+        ]);
         // reads of the registry are public: no token
         expect(get.mock.calls[0][0]).toBe(`${registryUrl}/services`);
     });
@@ -73,16 +82,49 @@ describe("GET /api/tasks/get-tes-servers", () => {
         ]);
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual([
-            tes,
-            {
+            reachable(tes),
+            reachable({
                 ...service(
                     "query",
                     "tes",
                     "https://query.example.org/ga4gh/tes/v1/?a=b#c",
                 ),
                 url: "https://query.example.org/ga4gh/tes/v1",
-            },
+            }),
         ]);
+    });
+
+    it("marks the services that browsers can't reach, and lists them last", async () => {
+        const blocked = service("blocked", "tes");
+        const tes = service("tes", "tes");
+        const { response, options } = await tesServers(
+            [blocked, tes],
+            ["blocked.example.org"],
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual([
+            reachable(tes),
+            { ...blocked, browserReachable: false },
+        ]);
+        // the preflight goes to the list endpoint
+        expect(options.mock.calls.map((call) => call[0]).sort()).toEqual([
+            "https://blocked.example.org/ga4gh/tes/v1/tasks",
+            "https://tes.example.org/ga4gh/tes/v1/tasks",
+        ]);
+    });
+
+    it("checks no service when the operator turned the check off", async () => {
+        setUp();
+        vi.stubEnv("SERVICE_CORS_CHECK", "false");
+        const options = await preflights();
+        const tes = service("tes", "tes");
+        vi.spyOn(await http(), "get").mockResolvedValue({
+            status: 200,
+            data: [tes],
+        });
+        const { GET } = await import("./route");
+        expect(await (await GET()).json()).toEqual([reachable(tes)]);
+        expect(options).not.toHaveBeenCalled();
     });
 
     it("ignores trailing slashes of the registry URL", async () => {

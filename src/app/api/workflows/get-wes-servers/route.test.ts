@@ -3,6 +3,7 @@ import {
     http,
     httpError,
     networkError,
+    preflights,
     registryUrl,
     setUp,
 } from "@/test/routes";
@@ -21,8 +22,14 @@ type Reply = unknown | Error | ((url: string) => Promise<unknown>);
  * Mock the registry and the WES services and load the route
  * @param services Services in the registry, or an error to throw
  * @param probes Reply of each WES service by ID (default: its service info)
+ * @param refusing Host names of services that allow no browser (CORS)
  */
-async function load(services: unknown, probes: Record<string, Reply> = {}) {
+async function load(
+    services: unknown,
+    probes: Record<string, Reply> = {},
+    refusing: string[] = [],
+) {
+    const options = await preflights(refusing);
     const get = vi.spyOn(await http(), "get");
     get.mockImplementation(async (url) => {
         if (url === `${registryUrl}/services`) {
@@ -36,7 +43,7 @@ async function load(services: unknown, probes: Record<string, Reply> = {}) {
         return { status: 200, data: reply };
     });
     const { GET } = await import("./route");
-    return { GET, get };
+    return { GET, get, options };
 }
 
 const now = new Date("2026-11-12T12:00:00Z").getTime();
@@ -77,11 +84,13 @@ describe("GET /api/workflows/get-wes-servers", () => {
                     ...wes,
                     health: { status: "ok" },
                     serviceInfo: infoOf("wes"),
+                    browserReachable: true,
                 },
                 {
                     ...gateway,
                     health: { status: "ok" },
                     serviceInfo: infoOf("gateway"),
+                    browserReachable: true,
                 },
             ]),
         );
@@ -179,7 +188,46 @@ describe("GET /api/workflows/get-wes-servers", () => {
                 ...service("wes", urlOf("wes")),
                 health: { status: "unreachable", reason },
                 serviceInfo: null,
+                // not checked: unavailable anyway
+                browserReachable: true,
             },
+        ]);
+    });
+
+    it("doesn't send preflights to services that are down", async () => {
+        const { GET, options } = await load([service("wes", urlOf("wes"))], {
+            wes: httpError(503),
+        });
+        await GET();
+        expect(options).not.toHaveBeenCalled();
+    });
+
+    it("marks the services that browsers can't reach, and lists them last", async () => {
+        const { GET, options } = await load(
+            [
+                service("blocked", urlOf("blocked")),
+                service("wes", urlOf("wes")),
+            ],
+            {},
+            ["blocked.example.org"],
+        );
+        const response = await GET();
+        // reachable from Krini's server, but not from the browser
+        expect(response.headers.get("x-unreachable-count")).toBe("0");
+        const body = await response.json();
+        expect(
+            body.map((val: { id: string; browserReachable: boolean }) => [
+                val.id,
+                val.browserReachable,
+            ]),
+        ).toEqual([
+            ["wes", true],
+            ["blocked", false],
+        ]);
+        // the preflight goes to the list endpoint
+        expect(options.mock.calls.map((call) => call[0]).sort()).toEqual([
+            `${urlOf("blocked")}/runs`,
+            `${urlOf("wes")}/runs`,
         ]);
     });
 

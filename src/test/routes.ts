@@ -54,6 +54,31 @@ async function http() {
     return axiosBase;
 }
 
+/** Headers of a CORS preflight answer that lets the app's origin send a
+ * token (`src/lib/browser-access.ts`) */
+const allowingPreflight = {
+    "access-control-allow-origin": appOrigin,
+    "access-control-allow-headers": "authorization",
+};
+
+/**
+ * Mock the CORS preflights of the services: each allows the app's origin,
+ * except the hosts in `refusing`; import it after `setUp()`
+ * @param refusing Host names of services that allow no browser
+ * @returns The spy of the preflights
+ */
+async function preflights(refusing: string[] = []) {
+    return vi
+        .spyOn(await http(), "options")
+        .mockImplementation(async (url) => ({
+            status: 204,
+            headers: refusing.includes(new URL(url).hostname)
+                ? {}
+                : allowingPreflight,
+            data: "",
+        }));
+}
+
 /**
  * Build the error that axios throws for an HTTP error status
  * @param status HTTP status of the response
@@ -106,6 +131,7 @@ export {
     httpError,
     jar,
     networkError,
+    preflights,
     registryUrl,
     setUp,
 };
