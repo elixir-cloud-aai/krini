@@ -27,6 +27,22 @@ describe("serviceDetails", () => {
         ).toBe("org.example.tes");
     });
 
+    it.each([
+        ["an ID that isn't text", { id: 42 }, "Org"],
+        ["no ID", {}, "Org"],
+    ])("names only the organization with %s", (_, entry, expected) => {
+        expect(
+            serviceDetails({
+                ...(entry as { id: string }),
+                organization: { name: "Org" },
+            }),
+        ).toBe(expected);
+    });
+
+    it("is empty without an ID and an organization", () => {
+        expect(serviceDetails({ id: { a: 1 } as unknown as string })).toBe("");
+    });
+
     it("trims the organization name", () => {
         expect(
             serviceDetails({ id: "a", organization: { name: " Org " } }),

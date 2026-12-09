@@ -145,12 +145,14 @@ function TESServerList() {
                                 >
                                     {server.name}
                                 </span>
-                                <span
-                                    className="block truncate text-xs text-muted-foreground"
-                                    title={serviceDetails(server)}
-                                >
-                                    {serviceDetails(server)}
-                                </span>
+                                {serviceDetails(server) && (
+                                    <span
+                                        className="block truncate text-xs text-muted-foreground"
+                                        title={serviceDetails(server)}
+                                    >
+                                        {serviceDetails(server)}
+                                    </span>
+                                )}
                                 {server.browserAccess === "unavailable" && (
                                     <span className="text-xs text-muted-foreground">
                                         {UNAVAILABLE_REASON}

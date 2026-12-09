@@ -207,12 +207,14 @@ function WESServerList() {
                                         >
                                             {server.name}
                                         </span>
-                                        <span
-                                            className="block truncate text-xs text-muted-foreground"
-                                            title={serviceDetails(server)}
-                                        >
-                                            {serviceDetails(server)}
-                                        </span>
+                                        {serviceDetails(server) && (
+                                            <span
+                                                className="block truncate text-xs text-muted-foreground"
+                                                title={serviceDetails(server)}
+                                            >
+                                                {serviceDetails(server)}
+                                            </span>
+                                        )}
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             {available ? (
                                                 <span>Health: ok</span>

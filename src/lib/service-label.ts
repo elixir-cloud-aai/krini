@@ -16,12 +16,15 @@ type ServiceEntry = {
  * The second line of a service in the selectors: the organization that
  * runs it, and its ID
  * @param service The registry entry of the service
- * @returns "<organization> · <id>", or only the ID without an
- *   organization name
+ * @returns "<organization> · <id>", or only the one of the two that the
+ *   entry names as text
  */
 export function serviceDetails(service: ServiceEntry): string {
     // registry entries reach the selectors unchecked
     const name: unknown = service.organization?.name;
     const organization = typeof name === "string" ? name.trim() : "";
-    return organization ? `${organization} · ${service.id}` : service.id;
+    const id: unknown = service.id;
+    return [organization, typeof id === "string" ? id : ""]
+        .filter(Boolean)
+        .join(" · ");
 }
