@@ -162,7 +162,7 @@ After starting Krini, or changing its settings, open these pages at
    Registry](#cloud-registry).
 6. A service that is greyed out with "not reachable from the browser"
    failed the [Browser check](#browser-check): its CORS settings don't
-   allow Krini's origin, or Krini's server can't reach it.
+   allow Krini's origin, or not for the request that the check names.
    Select a service and list its tasks or runs: an error in the browser's console
    that mentions CORS (with `SERVICE_CORS_CHECK=false`) means that the service doesn't allow Krini's origin
    (see [CORS configuration](#cors-configuration)), and `401` or `403`
@@ -248,7 +248,9 @@ appends the API paths (e.g. `/tasks`) to it.
     a user selects. Use a registry in which only administrators can
     register services (in the Cloud Registry, remove the
     `register-services` policy for regular users), so that nobody can add
-    a service that collects tokens. Filtering the list to verified
+    a service that collects tokens. Krini's server also contacts every TES
+    and WES service that the registry lists (see [Browser
+    check](#browser-check)), without a token. Filtering the list to verified
     services in Krini is planned
     ([krini#40](https://github.com/elixir-cloud-aai/krini/issues/40)).
 
@@ -319,30 +321,40 @@ A service without these settings fails in the browser with "Failed to
 fetch", before anything is sent; services that sit behind a gateway,
 for example, are usually meant to be called by the gateway only. So
 Krini's server asks each TES and WES service of the registry as a browser
-would, with a CORS preflight on its list endpoint:
+would, with the CORS preflight of the request that needs most: for TES,
+creating a task (a JSON body with the token); for WES, listing runs with
+the token (run requests are multipart form data, which needs no more):
 
 ```text
-OPTIONS <url>/tasks   (WES: <url>/runs)
+OPTIONS <url>/tasks
+Origin: <APP_ORIGIN>
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization,content-type
+
+OPTIONS <url>/runs
 Origin: <APP_ORIGIN>
 Access-Control-Request-Method: GET
 Access-Control-Request-Headers: authorization
 ```
 
 A service passes if it answers with a `2xx` status, without a redirect,
-within 5 seconds, with `Access-Control-Allow-Origin` set to `APP_ORIGIN`
-or `*` and `Authorization` among the `Access-Control-Allow-Headers` (a
-`*` there doesn't cover `Authorization`). The selectors list the services
-that fail last, greyed out with the reason "not reachable from the
-browser", and users can't select them. WES services
-whose service info Krini can't read aren't checked: they are listed as
-unreachable anyway. Krini keeps each answer for ten minutes, and the
-lack of an answer for one minute, so a service whose settings you fixed
-can be selected within ten minutes, without a restart. The check sends
-no token and needs no settings at the services beyond the CORS settings
-below. `SERVICE_CORS_CHECK=false` (Helm chart:
-`config.serviceCorsCheck: false`) switches it off, e.g. where Krini's
-server can't reach the services that users' browsers can; then every
-service can be selected (see [Configuration](configuration.md#settings)).
+with `Access-Control-Allow-Origin` set to `APP_ORIGIN` or `*`, and each
+requested header among the `Access-Control-Allow-Headers`, by name or by
+`*` (which doesn't cover `Authorization`). The selectors list the
+services that fail last, greyed out with the reason "not reachable from
+the browser", and users can't select them; links to a task or run on
+such a service say so, too. A service that doesn't answer within 5
+seconds, or can't be reached from Krini's server at all, stays
+selectable, as browsers may reach what Krini's server can't; Krini logs
+a warning that names its host. WES services whose service info Krini
+can't read aren't checked: they are listed as unreachable anyway. Krini
+keeps each answer for ten minutes, and asks services that didn't answer
+again after a minute, so a service whose settings you fixed can be
+selected within ten minutes, without a restart. The check sends no token
+and needs no settings at the services beyond the CORS settings below.
+`SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:
+false`) switches it off; then every service can be selected (see
+[Configuration](configuration.md#settings)).
 
 ### Required CORS headers
 

@@ -57,8 +57,9 @@ The task and workflow forms now offer only the TES and WES services that
 allow Krini's origin (CORS), by default (see [Browser
 check](deployment.md#browser-check)): the others are listed last, greyed
 out, and can't be selected. Krini's server checks them with a CORS
-preflight, so it must be able to reach the services (allow that egress
-where a network policy restricts it). If services that users could use
+preflight; services that it can't reach stay selectable, with a warning
+in its log (allow that egress where a network policy restricts it). If
+services that users could use
 before are greyed out, fix their CORS settings (see [Required CORS
 headers](deployment.md#required-cors-headers)), or set
 `SERVICE_CORS_CHECK=false` (Helm chart: `config.serviceCorsCheck:

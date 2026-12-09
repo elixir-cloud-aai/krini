@@ -129,8 +129,7 @@ PRIVACY_LOGIN_NOTICE_URL=
   selectors still list such services, last and greyed out with the
   reason "not reachable from the browser", but don't
   let users select them. On by default; `false` switches it off, for
-  deployments whose services are all known to allow Krini's origin, or
-  where Krini's server can't reach the services. See [Browser
+  deployments whose services are all known to allow Krini's origin. See [Browser
   check](deployment.md#browser-check).
 
 Make sure each OIDC client has the redirect URI of `OIDC_REDIRECT_URI`
