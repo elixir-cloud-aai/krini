@@ -133,8 +133,12 @@ async function preflight(
             response.status >= 500 ||
             response.status === 408 ||
             response.status === 429
-        )
+        ) {
+            console.warn(
+                `Krini: the CORS preflight of ${new URL(endpoint).host} answered ${response.status}; showing the service as currently unavailable`,
+            );
             return { access: "unavailable", ttl: SHORT_TTL };
+        }
         return {
             access: allowsBrowser(
                 response.status,

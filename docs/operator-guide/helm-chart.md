@@ -141,7 +141,7 @@ upgrade`.
 | `config.cloudRegistryUrl` | `CLOUD_REGISTRY_URL` | none; required |
 | `config.appOrigin` | `APP_ORIGIN` | `https://<hostName>`; an `https` origin without path or trailing slash |
 | `config.redirectToAppOrigin` | `REDIRECT_TO_APP_ORIGIN` | `true`: requests at other hosts are redirected to `APP_ORIGIN`; passed only if `false` |
-| `config.serviceCorsCheck` | `SERVICE_CORS_CHECK` | `true`: only TES and WES services that allow `APP_ORIGIN` (CORS) can be selected; passed only if `false` |
+| `config.serviceCorsCheck` | `SERVICE_CORS_CHECK` | `true`: TES and WES services that refuse `APP_ORIGIN` (CORS) are hidden, those whose check fails for now are greyed out, those that don't answer stay selectable (see [Browser check](deployment.md#browser-check)); passed only if `false` |
 | `config.oidcRedirectUri` | `OIDC_REDIRECT_URI` | not set: Krini uses `<APP_ORIGIN>/auth/api/callback` |
 | `config.computeAccessRequestUrl` | `COMPUTE_ACCESS_REQUEST_URL` | not set |
 | `config.privacy.controller` | `PRIVACY_CONTROLLER` | not set |

@@ -1,7 +1,7 @@
 "use client";
 import { Info, LoaderCircle, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,8 +38,12 @@ function WESServerList() {
         (server) => server.browserAccess !== "refused",
     );
 
+    // only the answer to the latest request is applied: a recheck and a
+    // refresh may overlap
+    const latest = useRef(0);
     const fetchServers = useCallback(
         async (isBackground = false) => {
+            const request = ++latest.current;
             try {
                 const res = await fetch("/api/workflows/get-wes-servers");
 
@@ -57,6 +61,7 @@ function WESServerList() {
                     throw new Error("Invalid WES server response");
                 }
 
+                if (request !== latest.current) return;
                 setServers(data);
                 setError(false);
             } catch {

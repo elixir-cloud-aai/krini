@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
     Select,
@@ -30,12 +30,16 @@ function TESServerList() {
         (server) => server.browserAccess !== "refused",
     );
 
-    // services that fail for now are asked again
+    // services that fail for now are asked again; only the answer to the
+    // latest request is applied
+    const latest = useRef(0);
     const reload = useCallback(async () => {
+        const request = ++latest.current;
         try {
             const res = await fetch("/api/tasks/get-tes-servers");
             const data: unknown = res.ok ? await res.json() : null;
-            if (Array.isArray(data)) setServers(data);
+            if (Array.isArray(data) && request === latest.current)
+                setServers(data);
         } catch {
             // the next attempt follows in a minute
         }

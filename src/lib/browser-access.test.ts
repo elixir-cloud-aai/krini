@@ -218,10 +218,17 @@ describe("browserAccess", () => {
     it.each([
         500, 502, 503, 408, 429,
     ])("takes status %i for currently unavailable, asked again after a minute", async (status) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         const { browserAccess, options } = await load({
             "tes.example.org": { status, headers: allowing },
         });
         expect(await browserAccess(base, tes)).toBe("unavailable");
+        // operators learn which service fails, and how
+        expect(warn).toHaveBeenCalledWith(
+            expect.stringMatching(
+                new RegExp(`tes\\.example\\.org answered ${status}`),
+            ),
+        );
         vi.setSystemTime(now + 60_000 - 1);
         expect(await browserAccess(base, tes)).toBe("unavailable");
         expect(options).toHaveBeenCalledTimes(1);

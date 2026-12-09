@@ -61,7 +61,7 @@
                 },
                 "serviceCorsCheck": {
                     "type": "boolean",
-                    "description": "Offer only TES and WES services that allow APP_ORIGIN (CORS) (SERVICE_CORS_CHECK, passed only if false)"
+                    "description": "Check that TES and WES services allow APP_ORIGIN (CORS): hide those that refuse it, grey out those that fail for now (SERVICE_CORS_CHECK, passed only if false)"
                 },
                 "oidcRedirectUri": {
                     "$ref": "#/$defs/url",
