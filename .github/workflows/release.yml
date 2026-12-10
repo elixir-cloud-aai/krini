@@ -309,7 +309,7 @@ jobs:
             exit 1
           fi
       - name: Scan image
-        uses: elixir-cloud-aai/.github/actions/scan-image@31f22fccc1f3c597ed7c1d1f75b2f85522155348 # v1.1.0
+        uses: elixir-cloud-aai/.github/actions/scan-image@bf3840c9c072aaf37d6cafe199aaa1994087d1ef # v1.2.0
         with:
           image: ${{ env.IMAGE_NAME }}@${{ needs.push.outputs.digest }}
           category: release
@@ -482,7 +482,7 @@ jobs:
           # permission)
           create-storage-record: false
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       # The signature covers the digest, and so every tag of it
       - name: Sign image
         run: cosign sign --yes "${IMAGE_NAME}@${DIGEST}"
