@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useRecheck } from "@/hooks/use-recheck";
 import { UNAVAILABLE_REASON } from "@/lib/service-availability";
+import { serviceDetails } from "@/lib/service-label";
 import { useWESStore } from "@/stores/wes";
 
 function WESServerList() {
@@ -206,6 +207,14 @@ function WESServerList() {
                                         >
                                             {server.name}
                                         </span>
+                                        {serviceDetails(server) && (
+                                            <span
+                                                className="block truncate text-xs text-muted-foreground"
+                                                title={serviceDetails(server)}
+                                            >
+                                                {serviceDetails(server)}
+                                            </span>
+                                        )}
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             {available ? (
                                                 <span>Health: ok</span>

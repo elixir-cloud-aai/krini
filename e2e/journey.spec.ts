@@ -33,12 +33,18 @@ test.describe("anonymous visitors", () => {
         await expect(page.getByRole("option").first()).toContainText(
             "Mock WES",
         );
+        // the organization and the ID tell services of one name apart
+        await expect(page.getByRole("option").first()).toContainText(
+            "Mock organization · mock-wes",
+        );
         await expect(
             page.getByRole("option", { name: /Internal/ }),
         ).toHaveCount(0);
         // a service without an answer to its preflight stays selectable
         const silent = page.getByRole("option").nth(1);
         await expect(silent).toContainText("Silent WES");
+        // without an organization, the ID alone
+        await expect(silent).toContainText(/Silent WESno-answer-wes/);
         await expect(silent).not.toHaveAttribute("aria-disabled", "true");
         // a service whose preflight fails for now: last, not selectable
         const failing = page.getByRole("option").nth(2);
@@ -71,12 +77,19 @@ test.describe("anonymous visitors", () => {
         await expect(page.getByRole("option").first()).toContainText(
             "Mock TES",
         );
+        // the organization and the ID tell services of one name apart, as
+        // for WES
+        await expect(page.getByRole("option").first()).toContainText(
+            "Mock organization · mock-tes",
+        );
         await expect(
             page.getByRole("option", { name: /Internal/ }),
         ).toHaveCount(0);
         // a service without an answer to its preflight stays selectable
         const silent = page.getByRole("option").nth(1);
         await expect(silent).toContainText("Silent TES");
+        // without an organization, the ID alone
+        await expect(silent).toContainText(/Silent TESno-answer-tes/);
         await expect(silent).not.toHaveAttribute("aria-disabled", "true");
         // a service whose preflight fails for now: last, not selectable
         const failing = page.getByRole("option").nth(2);

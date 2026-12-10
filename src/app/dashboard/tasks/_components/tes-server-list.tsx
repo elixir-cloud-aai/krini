@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { useRecheck } from "@/hooks/use-recheck";
 import { UNAVAILABLE_REASON } from "@/lib/service-availability";
+import { serviceDetails } from "@/lib/service-label";
 import { useTESStore } from "@/stores/tes";
 
 function TESServerList() {
@@ -139,11 +140,19 @@ function TESServerList() {
                         >
                             <div className="flex flex-col min-w-0">
                                 <span
-                                    className="block truncate"
+                                    className="block truncate font-medium"
                                     title={server.name}
                                 >
                                     {server.name}
                                 </span>
+                                {serviceDetails(server) && (
+                                    <span
+                                        className="block truncate text-xs text-muted-foreground"
+                                        title={serviceDetails(server)}
+                                    >
+                                        {serviceDetails(server)}
+                                    </span>
+                                )}
                                 {server.browserAccess === "unavailable" && (
                                     <span className="text-xs text-muted-foreground">
                                         {UNAVAILABLE_REASON}
