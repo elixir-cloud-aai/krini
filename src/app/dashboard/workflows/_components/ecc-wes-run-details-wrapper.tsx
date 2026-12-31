@@ -36,7 +36,8 @@ const ECCClientGa4ghWesRun = dynamic(
     },
 );
 
-/** How often a failed schema load is tried again (on run-log refreshes) */
+/** How often a failed schema load is tried again (on run-log refreshes, so
+ * only while the run hasn't ended) */
 const SCHEMA_RETRIES = 2;
 
 /**
@@ -192,7 +193,7 @@ function RunSchemaNotice({ runSchema }: { runSchema: RunSchema }) {
             : runSchema.state === "missing"
               ? "The tool registry has no I/O Schema for this run's tool version (any more): its outputs are shown as the service reports them."
               : runSchema.state === "failed"
-                ? `The I/O Schema of this run can't be loaded (${runSchema.message}): its outputs are shown as the service reports them.`
+                ? `The I/O Schema of this run can't be loaded (${runSchema.message}): its outputs are shown as the service reports them. To try again, reload the page.`
                 : null;
     if (text === null) return null;
     return (

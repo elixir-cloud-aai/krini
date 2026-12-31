@@ -128,6 +128,26 @@ test.describe("members", () => {
         );
     });
 
+    test("load a run again by Refresh after it failed to load", async ({
+        page,
+    }) => {
+        const id = "run-refresh-late";
+        const missing = page.waitForResponse(
+            (response) => response.url() === `${wesUrl}/runs/${id}`,
+        );
+        await page.goto(
+            `/dashboard/workflows/details?id=${id}&service=mock-wes`,
+        );
+        expect((await missing).status()).toBe(404);
+        // the state isn't known, so the button stays
+        const refresh = page.getByRole("button", { name: "Refresh" });
+        await expect(refresh).toBeVisible();
+        await addWesRun({ run_id: id, state: "COMPLETE", request });
+        await refresh.click();
+        await expect(page.getByRole("tab", { name: /Run Log/ })).toBeVisible();
+        await expect(refresh).toHaveCount(0);
+    });
+
     for (const { states, shown } of [
         {
             states: [
