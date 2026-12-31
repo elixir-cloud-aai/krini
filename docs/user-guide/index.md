@@ -204,7 +204,9 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
 While a run hasn't ended (its state isn't `COMPLETE`, `EXECUTOR_ERROR`,
 `SYSTEM_ERROR`, `CANCELED` or `PREEMPTED`), Krini loads it again every
 15 seconds: its state, its tasks and the logs that weren't there yet.
-**Refresh** above the run loads it again at once.
+**Refresh** above the run loads it again at once; it disappears once the
+run has ended, as nothing changes any more. To load an ended run again, for
+example after its I/O Schema failed to load, reload the page.
 
 The service and the storage each have 30 seconds to start answering
 (reading a large file for a preview may take longer). If the service has

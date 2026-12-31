@@ -17,15 +17,21 @@ export const FINAL_RUN_STATES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Whether a run in a state doesn't change any more, so that loading it
+ * again is pointless
+ * @param state The run's state, as its run log reports it
+ * @returns Whether it is a final state; not for runs without a state yet
+ */
+export function isFinalRunState(state: unknown): boolean {
+    return typeof state === "string" && FINAL_RUN_STATES.has(state);
+}
+
+/**
  * Whether a run in a state is loaded again on a timer
  * @param state The run's state, as its run log reports it
  * @returns Whether it is a known state that isn't final; not for runs
  *   without a state yet (they are still loading)
  */
 export function refreshesRun(state: unknown): boolean {
-    return (
-        typeof state === "string" &&
-        state !== "" &&
-        !FINAL_RUN_STATES.has(state)
-    );
+    return typeof state === "string" && state !== "" && !isFinalRunState(state);
 }

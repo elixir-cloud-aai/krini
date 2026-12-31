@@ -1,6 +1,37 @@
 /** Tests of when the run view loads a run again */
 import { describe, expect, it } from "vitest";
-import { FINAL_RUN_STATES, RUN_REFRESH_MS, refreshesRun } from "./run-refresh";
+import {
+    FINAL_RUN_STATES,
+    isFinalRunState,
+    RUN_REFRESH_MS,
+    refreshesRun,
+} from "./run-refresh";
+
+describe("isFinalRunState", () => {
+    it.each([
+        "COMPLETE",
+        "EXECUTOR_ERROR",
+        "SYSTEM_ERROR",
+        "CANCELED",
+        "PREEMPTED",
+    ])("is true for %s", (state) => {
+        expect(isFinalRunState(state)).toBe(true);
+    });
+
+    it.each([
+        "UNKNOWN",
+        "QUEUED",
+        "INITIALIZING",
+        "RUNNING",
+        "PAUSED",
+        "CANCELING",
+        "",
+        undefined,
+        3,
+    ])("is false for %s", (state) => {
+        expect(isFinalRunState(state)).toBe(false);
+    });
+});
 
 describe("refreshesRun", () => {
     it.each([

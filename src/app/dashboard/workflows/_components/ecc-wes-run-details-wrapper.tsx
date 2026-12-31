@@ -6,7 +6,11 @@ import { Button } from "@/components/ui/button";
 import { useWESProvider } from "@/hooks";
 import { withSelfHostedAce } from "@/lib/ace-workers";
 import { RunFilesOutputProvider } from "@/lib/run-files";
-import { RUN_REFRESH_MS, refreshesRun } from "@/lib/run-refresh";
+import {
+    isFinalRunState,
+    RUN_REFRESH_MS,
+    refreshesRun,
+} from "@/lib/run-refresh";
 import {
     provenanceFromTags,
     type RunSchema,
@@ -87,7 +91,8 @@ type RefreshableRun = Element & { refresh?: () => Promise<void> };
  * Load the run of the run element again: on a timer while the run hasn't
  * ended, and on request (the Refresh button)
  * @returns A ref for the element's container, the handler of
- *   `ecc-run-log-changed` and the function that loads the run again
+ *   `ecc-run-log-changed`, the function that loads the run again and
+ *   whether the run has ended, so that loading it again is pointless
  */
 function useRunRefresh() {
     const container = useRef<HTMLDivElement>(null);
@@ -112,7 +117,7 @@ function useRunRefresh() {
         return () => clearInterval(timer);
     }, [state, refresh]);
 
-    return { container, onRunLog, refresh };
+    return { container, onRunLog, refresh, ended: isFinalRunState(state) };
 }
 
 /**
@@ -145,16 +150,19 @@ function RunView({
             <div className="flex items-start justify-between gap-2">
                 <RunSchemaNotice runSchema={runSchema} />
                 {/* runs that haven't ended are also loaded again on a
-                timer (`RUN_REFRESH_MS`) */}
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className="ml-auto"
-                    onClick={refresher.refresh}
-                >
-                    <RefreshCw />
-                    Refresh
-                </Button>
+                timer (`RUN_REFRESH_MS`); shown, too, while the state isn't
+                known, e.g. after the run failed to load */}
+                {refresher.ended ? null : (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="ml-auto"
+                        onClick={refresher.refresh}
+                    >
+                        <RefreshCw />
+                        Refresh
+                    </Button>
+                )}
             </div>
             <div ref={refresher.container}>
                 <ECCClientGa4ghWesRun
