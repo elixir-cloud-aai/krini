@@ -78,6 +78,12 @@ and that doesn't redirect to another origin, or a path of a file in the
 image's `public/` directory: logos that redirect to another origin or
 whose host is an IPv6 address are no longer shown.
 
+The image now runs Krini on Bun 1.4.5, which validates custom root
+certificates more strictly. If your deployment trusts a private CA (e.g.
+with `NODE_EXTRA_CA_CERTS`), check after the upgrade that Krini still
+reaches the services whose certificates that CA signed: some old root
+certificates are now rejected, and need to be reissued.
+
 ## From the branch images to 0.1.0
 
 Deployments that pull `krini:staging`, `krini:dev` or a `sha-<commit>`
