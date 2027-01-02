@@ -43,7 +43,7 @@
         "shadcn": "^4.22.0",
         "vitest": "^4.1.12"
     },
-    "packageManager": "bun@1.4.4",
+    "packageManager": "bun@1.4.5",
     "ignoreScripts": [
         "sharp",
         "unrs-resolver"
