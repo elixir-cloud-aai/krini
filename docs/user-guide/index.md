@@ -141,7 +141,8 @@ of runs that didn't complete are marked as partial.
 - An **uploaded schema** can't be found again: the run's outputs are
   shown as the WES service reports them, and the page says why.
 - If the schema **can't be loaded** (e.g. the tool registry is
-  unreachable), the page says so and shows the outputs as reported.
+  unreachable), the page says so and shows the outputs as reported;
+  reload the page to try again.
 - If the tool registry has **no schema** for the tool version any more,
   the page says so and shows the outputs as reported.
 - Runs **without these tags**, such as runs from the plain form, show
@@ -204,7 +205,8 @@ route of its own API, `runs/{run_id}/files/{key}` below its base URL
 While a run hasn't ended (its state isn't `COMPLETE`, `EXECUTOR_ERROR`,
 `SYSTEM_ERROR`, `CANCELED` or `PREEMPTED`), Krini loads it again every
 15 seconds: its state, its tasks and the logs that weren't there yet.
-**Refresh** above the run loads it again at once.
+**Refresh** above the run loads it again at once; it disappears once the
+run has ended, as nothing changes any more.
 
 The service and the storage each have 30 seconds to start answering
 (reading a large file for a preview may take longer). If the service has

@@ -122,7 +122,79 @@ test.describe("members", () => {
         await expect(
             page.locator('[data-log-note="missing"][data-log-stream="stderr"]'),
         ).toHaveText(/^\s*No standard error\.\s*$/);
+        // nothing changes any more
+        await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(
+            0,
+        );
     });
+
+    test("load a run again by Refresh after it failed to load", async ({
+        page,
+    }) => {
+        const id = "run-refresh-late";
+        const missing = page.waitForResponse(
+            (response) => response.url() === `${wesUrl}/runs/${id}`,
+        );
+        await page.goto(
+            `/dashboard/workflows/details?id=${id}&service=mock-wes`,
+        );
+        expect((await missing).status()).toBe(404);
+        // the state isn't known, so the button stays
+        const refresh = page.getByRole("button", { name: "Refresh" });
+        await expect(refresh).toBeVisible();
+        await addWesRun({ run_id: id, state: "COMPLETE", request });
+        await refresh.click();
+        await expect(page.getByRole("tab", { name: /Run Log/ })).toBeVisible();
+        await expect(refresh).toHaveCount(0);
+    });
+
+    for (const { states, shown } of [
+        {
+            states: [
+                "UNKNOWN",
+                "QUEUED",
+                "INITIALIZING",
+                "RUNNING",
+                "PAUSED",
+                "CANCELING",
+            ],
+            shown: true,
+        },
+        {
+            states: [
+                "COMPLETE",
+                "EXECUTOR_ERROR",
+                "SYSTEM_ERROR",
+                "CANCELED",
+                "PREEMPTED",
+            ],
+            shown: false,
+        },
+    ]) {
+        for (const state of states) {
+            test(`${shown ? "see" : "don't see"} Refresh for a run in state ${state}`, async ({
+                page,
+            }) => {
+                const id = `run-refresh-${state.toLowerCase()}`;
+                await addWesRun({
+                    run_id: id,
+                    state,
+                    request,
+                    run_log: { name: `log of ${id}` },
+                });
+                await page.goto(
+                    `/dashboard/workflows/details?id=${id}&service=mock-wes`,
+                );
+                // the run is loaded, so its state is known
+                await expect(
+                    page.getByRole("tab", { name: /Run Log/ }),
+                ).toBeVisible();
+                await expect(
+                    page.getByRole("button", { name: "Refresh" }),
+                ).toHaveCount(shown ? 1 : 0);
+            });
+        }
+    }
 
     test("see notes for an empty log and a task that didn't run", async ({
         page,
